@@ -7,6 +7,9 @@ import {
   upsertLogs,
   upsertCategories,
   upsertSettlements,
+  softDeleteLog,
+  softDeleteCategory,
+  softDeleteSettlement,
   getPendingSyncRecords,
   getUnsettledLogs,
   getCategories,
@@ -18,6 +21,9 @@ jest.mock('../db/queries', () => ({
   upsertLogs: jest.fn(),
   upsertCategories: jest.fn(),
   upsertSettlements: jest.fn(),
+  softDeleteLog: jest.fn(),
+  softDeleteCategory: jest.fn(),
+  softDeleteSettlement: jest.fn(),
   getPendingSyncRecords: jest.fn().mockReturnValue({ logs: [], categories: [], settlements: [] }),
   getUnsettledLogs: jest.fn().mockReturnValue([]),
   getCategories: jest.fn().mockReturnValue([]),
@@ -300,6 +306,52 @@ describe('SupabaseSyncService', () => {
       // Call unsubscribe and verify channel removal
       unsubscribe();
       expect(mockSupabase.removeChannel).toHaveBeenCalled();
+    });
+
+    it('soft-deletes local rows and reloads stores on realtime DELETE events', () => {
+      const onUpdateMock = jest.fn();
+      let eventCallbackCategories: Function = () => {};
+      let eventCallbackSettlements: Function = () => {};
+      let eventCallbackLogs: Function = () => {};
+
+      mockSupabase.on.mockImplementation((type: string, config: any, cb: Function) => {
+        if (config.table === 'categories') {
+          eventCallbackCategories = cb;
+        } else if (config.table === 'settlements') {
+          eventCallbackSettlements = cb;
+        } else if (config.table === 'logs') {
+          eventCallbackLogs = cb;
+        }
+        return mockSupabase;
+      });
+
+      service.subscribe('key-123', onUpdateMock);
+
+      // Trigger realtime DELETE event for logs
+      eventCallbackLogs({
+        eventType: 'DELETE',
+        old: mockLogs[0],
+      });
+      expect(softDeleteLog).toHaveBeenCalledWith(mockDb, 'log-1');
+      expect(getUnsettledLogs).toHaveBeenCalledWith(mockDb, 'key-123');
+      expect(onUpdateMock).toHaveBeenCalledTimes(1);
+
+      // Trigger realtime DELETE event for categories
+      eventCallbackCategories({
+        eventType: 'DELETE',
+        old: mockCategories[0],
+      });
+      expect(softDeleteCategory).toHaveBeenCalledWith(mockDb, 'cat-1');
+      expect(getCategories).toHaveBeenCalledWith(mockDb, 'key-123');
+      expect(onUpdateMock).toHaveBeenCalledTimes(2);
+
+      // Trigger realtime DELETE event for settlements
+      eventCallbackSettlements({
+        eventType: 'DELETE',
+        old: mockSettlements[0],
+      });
+      expect(softDeleteSettlement).toHaveBeenCalledWith(mockDb, 'settle-1');
+      expect(onUpdateMock).toHaveBeenCalledTimes(3);
     });
   });
 });

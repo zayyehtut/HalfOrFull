@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { View, Text, StyleSheet, Animated, Alert, Easing, Pressable } from 'react-native';
-import { useSQLiteContext } from 'expo-sqlite';
+import { View, Text, StyleSheet, Pressable } from 'react-native';
+import Animated, { useSharedValue, useAnimatedStyle, withTiming, Easing } from 'react-native-reanimated';
 import { router } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,13 +8,12 @@ import * as Haptics from 'expo-haptics';
 
 import { useLedgerStore } from '@/stores/ledgerStore';
 import { useSyncStore } from '@/stores/syncStore';
-import { settleAllLogs, undoSettlement } from '@/db/queries';
-import { syncAll } from '@/utils/sync';
+
 import { Colors } from '@/constants/colors';
 import { NeoButton, NeoCard, NeoDialog, NeoHeader, NeoIconButton } from '@/components/neo';
+import { NeoErrorBanner } from '@/components/NeoErrorBanner';
 
 export default function SettleScreen() {
-  const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const { currentLedger, netBalance, settleAll, undoSettle } = useLedgerStore();
   const { pendingCount } = useSyncStore();
@@ -23,9 +22,10 @@ export default function SettleScreen() {
   const [countdown, setCountdown] = useState(5);
   const [lastSettlementId, setLastSettlementId] = useState<string | null>(null);
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
+  const [error, setError] = useState('');
 
   const countdownTimer = useRef<ReturnType<typeof setInterval> | null>(null);
-  const progressAnim = useRef(new Animated.Value(1)).current;
+  const progressAnim = useSharedValue(1);
 
   // Clear timer on unmount
   useEffect(() => {
@@ -36,36 +36,24 @@ export default function SettleScreen() {
     };
   }, []);
 
-  const executeSettlement = () => {
+  const executeSettlement = async () => {
     if (!currentLedger?.ledger_key) return;
 
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       const myRole = currentLedger.role;
-      // 1. Run settlement query in SQLite
-      const settlement = settleAllLogs(db, currentLedger.ledger_key, myRole);
+
+      // Run settlement in SQLite via the store action
+      const settlement = await settleAll(myRole);
       setLastSettlementId(settlement.id);
 
-      // 2. Settle in Zustand store
-      settleAll(myRole, settlement.id);
-
-      // Trigger background sync
-      syncAll(db, currentLedger.ledger_key).catch((err) => {
-        console.error('Settle sync failed:', err);
-      });
-
-      // 3. Show undo banner
+      // Show undo banner
       setShowUndo(true);
       setCountdown(5);
-      progressAnim.setValue(1);
+      progressAnim.value = 1;
 
       // Start countdown animation
-      Animated.timing(progressAnim, {
-        toValue: 0,
-        duration: 5000,
-        easing: Easing.linear,
-        useNativeDriver: false,
-      }).start();
+      progressAnim.value = withTiming(0, { duration: 5000, easing: Easing.linear });
 
       // Decrement countdown number every second
       if (countdownTimer.current) clearInterval(countdownTimer.current);
@@ -82,7 +70,7 @@ export default function SettleScreen() {
 
     } catch (error) {
       console.error(error);
-      Alert.alert('ERROR', 'FAILED TO COMPLETE SETTLEMENT');
+      setError('FAILED TO COMPLETE SETTLEMENT');
     }
   };
 
@@ -91,31 +79,22 @@ export default function SettleScreen() {
     setConfirmDialogOpen(true);
   };
 
-  const handleUndo = () => {
+  const handleUndo = async () => {
     if (!lastSettlementId) return;
 
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       if (countdownTimer.current) clearInterval(countdownTimer.current);
-      // 1. Undo in SQLite
-      undoSettlement(db, lastSettlementId);
 
-      // 2. Undo in Zustand store
-      undoSettle(lastSettlementId);
+      // Undo settlement in SQLite via the store action
+      await undoSettle(lastSettlementId);
 
-      // Trigger background sync
-      if (currentLedger?.ledger_key) {
-        syncAll(db, currentLedger.ledger_key).catch((err) => {
-          console.error('Undo settle sync failed:', err);
-        });
-      }
-
-      // 3. Reset state
+      // Reset state
       setShowUndo(false);
       setLastSettlementId(null);
     } catch (error) {
       console.error(error);
-      Alert.alert('ERROR', 'FAILED TO UNDO SETTLEMENT');
+      setError('FAILED TO UNDO SETTLEMENT');
     }
   };
 
@@ -125,10 +104,9 @@ export default function SettleScreen() {
   const tabBarHeight = 80 + insets.bottom;
   const undoBottom = tabBarHeight + 16;
 
-  const progressWidth = progressAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: ['0%', '100%'],
-  });
+  const progressStyle = useAnimatedStyle(() => ({
+    width: `${progressAnim.value * 100}%`,
+  }));
 
   return (
     <View style={[styles.container, { paddingTop: insets.top }]}>
@@ -143,6 +121,12 @@ export default function SettleScreen() {
 
       {/* Main Content Area */}
       <View style={[styles.content, { paddingBottom: insets.bottom + 96 }]}>
+        <NeoErrorBanner
+          message={error}
+          onDismiss={() => setError('')}
+          style={{ marginBottom: 16 }}
+        />
+
         {/* Top Zone: Glance-only Net Balance & Sync Status */}
         <View style={styles.topZone}>
           <Pressable
@@ -210,9 +194,7 @@ export default function SettleScreen() {
             <Animated.View
               style={[
                 styles.undoProgressFill,
-                {
-                  width: progressWidth
-                }
+                progressStyle,
               ]}
             />
             <View style={styles.undoContent}>

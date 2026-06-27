@@ -17,6 +17,7 @@ import { useLedgerStore } from '@/stores/ledgerStore';
 import { useUIStore } from '@/stores/uiStore';
 import { Colors } from '@/constants/colors';
 import { NeoButton } from '@/components/neo';
+import { NeoErrorBanner } from '@/components/NeoErrorBanner';
 
 const SCREEN_HEIGHT = Dimensions.get('window').height;
 
@@ -24,6 +25,7 @@ export default function KeyShareSheet() {
   const insets = useSafeAreaInsets();
   const currentLedger = useLedgerStore((s) => s.currentLedger);
   const setKeyShareOpen = useUIStore((s) => s.setKeyShareOpen);
+  const [error, setError] = useState('');
   const [slideAnim] = useState(() => new Animated.Value(SCREEN_HEIGHT));
 
   // Slide-up animation on mount
@@ -48,7 +50,7 @@ export default function KeyShareSheet() {
       Alert.alert('KEY COPIED');
     } catch (error) {
       console.error('Clipboard copy failed:', error);
-      Alert.alert('ERROR', 'FAILED TO COPY KEY.');
+      setError('FAILED TO COPY KEY.');
     }
   };
 
@@ -61,10 +63,8 @@ export default function KeyShareSheet() {
     }
   };
 
-  const tabBarHeight = 80 + insets.bottom;
-
   return (
-    <View style={[styles.overlay, { bottom: tabBarHeight }]}>
+    <View style={[styles.overlay, { bottom: insets.bottom }]}>
       {/* Backdrop */}
       <Pressable style={styles.backdrop} onPress={close} />
 
@@ -78,6 +78,12 @@ export default function KeyShareSheet() {
         <View style={styles.dragHandle} />
         <Text style={styles.title}>SHARE LEDGER KEY</Text>
         <Text style={styles.ledgerName}>{ledgerName}</Text>
+
+        <NeoErrorBanner
+          message={error}
+          onDismiss={() => setError('')}
+          style={{ marginBottom: 16 }}
+        />
 
         <View style={styles.keyBox}>
           <Text style={styles.keyText} selectable>

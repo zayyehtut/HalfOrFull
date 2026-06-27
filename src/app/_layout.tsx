@@ -18,11 +18,14 @@ import { useLedgerStore } from '@/stores/ledgerStore';
 import { useCategoryStore } from '@/stores/categoryStore';
 import { useUIStore } from '@/stores/uiStore';
 import { getLedger, getUnsettledLogs, initializeDatabase, getCategories } from '@/db/queries';
+import { setDatabase } from '@/db/database';
 import { Colors } from '@/constants/colors';
 import { getSupabaseClient } from '@/utils/supabase';
 import { SupabaseSyncService, syncAll } from '@/utils/sync';
+import { startSyncCoordinator, stopSyncCoordinator } from '@/utils/syncCoordinator';
 import { getLedgerKey } from '@/utils/storage';
 import KeyShareSheet from '@/components/KeyShareSheet';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 
 // Keep splash screen visible until fonts and storage hydrate
 SplashScreen.preventAutoHideAsync();
@@ -32,6 +35,10 @@ function AppContent() {
   const { isOnboarded, currentLedger, setCurrentLedger, setLogs, setIsOnboarded } = useLedgerStore();
   const keyShareOpen = useUIStore((s) => s.keyShareOpen);
   const [isHydrated, setIsHydrated] = useState(false);
+
+  useEffect(() => {
+    setDatabase(db);
+  }, [db]);
 
   useEffect(() => {
     async function loadLedger() {
@@ -70,6 +77,13 @@ function AppContent() {
       router.replace('/onboarding');
     }
   }, [isHydrated, isOnboarded]);
+
+  useEffect(() => {
+    if (!isHydrated) return;
+
+    startSyncCoordinator();
+    return () => stopSyncCoordinator();
+  }, [isHydrated]);
 
   useEffect(() => {
     if (!isOnboarded || !currentLedger) return;
@@ -142,7 +156,9 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SQLiteProvider databaseName="half_or_full.db" onInit={async (db) => initializeDatabase(db)}>
-        <AppContent />
+        <ErrorBoundary>
+          <AppContent />
+        </ErrorBoundary>
       </SQLiteProvider>
     </GestureHandlerRootView>
   );

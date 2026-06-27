@@ -7,7 +7,5 @@ export { NeoIconButton } from './NeoIconButton';
 export { NeoIdBadge } from './NeoIdBadge';
 export { NeoHeader } from './NeoHeader';
 export { NeoDialog } from './NeoDialog';
-export { NeoAlert } from './NeoAlert';
 export { NeoEmptyState } from './NeoEmptyState';
-export { NeoListItem } from './NeoListItem';
 

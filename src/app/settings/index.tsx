@@ -1,11 +1,12 @@
 import React, { useState } from 'react';
-import { View, Text, StyleSheet, Alert, ScrollView } from 'react-native';
+import { View, Text, StyleSheet, ScrollView } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
 import { router } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NeoButton, NeoCard, NeoHeader, NeoDialog } from '@/components/neo';
+import { NeoErrorBanner } from '@/components/NeoErrorBanner';
 import { useLedgerStore } from '@/stores/ledgerStore';
 import { useCategoryStore } from '@/stores/categoryStore';
 import { useSyncStore } from '@/stores/syncStore';
@@ -48,6 +49,7 @@ export default function SettingsScreen() {
   const resetSyncStore = useSyncStore((state) => state.reset);
   const setKeyShareOpen = useUIStore((s) => s.setKeyShareOpen);
   const [resetDialogOpen, setResetDialogOpen] = useState(false);
+  const [error, setError] = useState('');
 
   const handleResetLedger = () => {
     setResetDialogOpen(true);
@@ -73,7 +75,7 @@ export default function SettingsScreen() {
       router.replace('/onboarding');
     } catch (error) {
       console.error(error);
-      Alert.alert('ERROR', 'FAILED TO RESET LEDGER.');
+      setError('FAILED TO RESET LEDGER.');
     }
   };
 
@@ -90,6 +92,12 @@ export default function SettingsScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        <NeoErrorBanner
+          message={error}
+          onDismiss={() => setError('')}
+          style={{ marginBottom: 16 }}
+        />
+
         {/* Bento Option List */}
         <View style={styles.optionsList}>
           <OptionCard
@@ -107,16 +115,7 @@ export default function SettingsScreen() {
             title="Manage Categories"
             onPress={() => router.push('/settings/categories')}
           />
-          <OptionCard
-            icon="emoji-objects"
-            title="Icon Preferences"
-            disabled
-          />
-          <OptionCard
-            icon="download"
-            title="Export Data"
-            disabled
-          />
+
         </View>
 
         {/* Danger Zone */}

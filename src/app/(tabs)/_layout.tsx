@@ -1,5 +1,6 @@
-import React, { useRef } from 'react';
-import { View, Text, Pressable, Animated, StyleSheet } from 'react-native';
+import React from 'react';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { Tabs } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +9,7 @@ import * as Haptics from 'expo-haptics';
 import { Colors } from '@/constants/colors';
 import { useUIStore } from '@/stores/uiStore';
 import AddExpenseSheet from '@/components/AddExpenseSheet';
+import { useNeoPress } from '@/components/neo/use-neo-press';
 
 const FAB_SIZE = 56;
 const SHADOW_OFFSET = 4;
@@ -93,37 +95,12 @@ function FloatingFAB() {
   const insets = useSafeAreaInsets();
   const addSheetOpen = useUIStore((s) => s.addSheetOpen);
   const setAddSheetOpen = useUIStore((s) => s.setAddSheetOpen);
-  const pressAnim = useRef(new Animated.Value(0)).current;
+  const { animatedStyle, onPressIn, onPressOut } = useNeoPress();
 
   const handlePress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setAddSheetOpen(!addSheetOpen);
   };
-
-  const handlePressIn = () => {
-    Animated.timing(pressAnim, {
-      toValue: 1,
-      duration: 80,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const handlePressOut = () => {
-    Animated.timing(pressAnim, {
-      toValue: 0,
-      duration: 80,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const translateX = pressAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 2],
-  });
-  const translateY = pressAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 2],
-  });
 
   const bottomPosition = Math.max(insets.bottom, 10) + 12;
 
@@ -134,13 +111,13 @@ function FloatingFAB() {
         style={[
           styles.fab,
           addSheetOpen && styles.fabOpen,
-          { transform: [{ translateX }, { translateY }] },
+          animatedStyle,
         ]}
       >
         <Pressable
           onPress={handlePress}
-          onPressIn={handlePressIn}
-          onPressOut={handlePressOut}
+          onPressIn={onPressIn}
+          onPressOut={onPressOut}
           style={styles.fabPressable}
           accessibilityLabel={addSheetOpen ? 'CLOSE' : 'ADD EXPENSE'}
           accessibilityRole="button"

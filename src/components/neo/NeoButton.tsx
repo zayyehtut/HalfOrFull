@@ -1,7 +1,9 @@
-import React, { useRef } from 'react';
-import { Pressable, Text, Animated, View, StyleSheet, ViewStyle } from 'react-native';
+import React from 'react';
+import { Pressable, Text, View, StyleSheet, ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Colors } from '../../constants/colors';
+import { useNeoPress } from './use-neo-press';
 
 type Variant = 'primary' | 'secondary' | 'neutral' | 'reverse' | 'danger';
 type Size = 'sm' | 'md' | 'lg';
@@ -33,35 +35,7 @@ export function NeoButton({
   icon,
   style,
 }: NeoButtonProps) {
-  const pressAnim = useRef(new Animated.Value(0)).current;
-
-  const handlePressIn = () => {
-    if (disabled) return;
-    Animated.timing(pressAnim, {
-      toValue: 1,
-      duration: 80,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const handlePressOut = () => {
-    if (disabled) return;
-    Animated.timing(pressAnim, {
-      toValue: 0,
-      duration: 80,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const translateX = pressAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 2],
-  });
-
-  const translateY = pressAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 2],
-  });
+  const { animatedStyle, onPressIn, onPressOut } = useNeoPress({ disabled });
 
   let bg: string = Colors.primaryContainer;
   let textCol: string = Colors.onBackground;
@@ -98,14 +72,14 @@ export function NeoButton({
           styles.button,
           {
             backgroundColor: bg,
-            transform: [{ translateX }, { translateY }],
           },
+          animatedStyle,
         ]}
       >
         <Pressable
           onPress={disabled ? undefined : onPress}
-          onPressIn={handlePressIn}
-          onPressOut={handlePressOut}
+          onPressIn={onPressIn}
+          onPressOut={onPressOut}
           disabled={disabled}
           style={[styles.pressable, { paddingVertical: cfg.pv, paddingHorizontal: cfg.ph }]}
         >

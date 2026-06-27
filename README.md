@@ -1,56 +1,66 @@
-# Welcome to your Expo app 👋
+# Half or Full
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A 2-person, offline-first shared expense ledger built with Expo and React Native. Two partners share one ledger key, log expenses as "half" or "full" splits, and settle up when the balance drifts.
 
-## Get started
+## Tech Stack
 
-1. Install dependencies
+- **Framework**: Expo Router (React Native, TypeScript strict mode)
+- **State**: Zustand
+- **Local DB**: `expo-sqlite`
+- **Sync/Backend**: Supabase (Realtime + Postgres) via `src/utils/sync.ts`
+- **Styling**: module-level `StyleSheet.create()` with a Neobrutalist Industrial design system
+- **Animation**: `react-native-reanimated` + worklets
 
-   ```bash
-   npm install
-   ```
+## Project Docs
 
-2. Start the app
+- [`PROJECT.md`](./PROJECT.md) — high-level architecture and milestone status
+- [`AGENTS.md`](./AGENTS.md) — coding rules, file organization, and design system for contributors
 
-   ```bash
-   npx expo start
-   ```
+## Setup
 
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+### 1. Install dependencies
 
 ```bash
-npm run reset-project
+npm install
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+### 2. Configure environment variables
 
-### Other setup steps
+Create a `.env` file in the project root:
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+```bash
+EXPO_PUBLIC_SUPABASE_URL=https://your-project.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=your-anon-key
+```
 
-## Learn more
+The app reads these in `src/utils/supabase.ts`. The ledger key itself is stored with `expo-secure-store`, never in `.env`.
 
-To learn more about developing your project with Expo, look at the following resources:
+### 3. Apply the Supabase schema
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+Open the SQL Editor in your Supabase project and run the contents of [`supabase_schema.sql`](./supabase_schema.sql). This creates the mirrored Postgres tables and Row Level Security policies that the app relies on for multi-device sync.
 
-## Join the community
+## Available Scripts
 
-Join our community of developers creating universal apps.
+```bash
+npm start        # Start the Expo development server
+npm run android  # Start for Android
+npm run ios      # Start for iOS
+npm run web      # Start for web
+npm run lint     # Run ESLint
+npm test         # Run Jest tests
+npx tsc --noEmit # Run TypeScript type checking
+```
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+## Running Tests
+
+```bash
+npm test
+```
+
+The test suite covers balance math, database queries, and Zustand store state transitions.
+
+## Notes
+
+- The app is designed as a **light-only** UI; `userInterfaceStyle` is locked to `light`.
+- All primary keys are UUIDs. Rows are soft-deleted (`deleted_at`) rather than removed.
+- Sync is implemented through a `SupabaseSyncService`; a `LocalOnlySyncService` remains as a fallback.

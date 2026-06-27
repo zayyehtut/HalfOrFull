@@ -5,6 +5,7 @@ import { router } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 
 import { NeoButton, NeoCard, NeoEmptyState, NeoHeader, NeoPill } from '@/components/neo';
+import { NeoErrorBanner } from '@/components/NeoErrorBanner';
 import { useLedgerStore } from '@/stores/ledgerStore';
 import { useSyncStore } from '@/stores/syncStore';
 import { getPendingSyncRecords } from '@/db/queries';
@@ -16,53 +17,59 @@ export default function SyncHistoryScreen() {
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const { currentLedger } = useLedgerStore();
-  const { setPendingCount } = useSyncStore();
+  const { setPendingCount, setFailedCount, failedCount } = useSyncStore();
 
-  const [pendingLogs, setPendingLogs] = useState<any[]>([]);
+  const [syncRecords, setSyncRecords] = useState<any[]>([]);
   const [syncing, setSyncing] = useState(false);
+  const [error, setError] = useState('');
 
-  // Fetch pending records from db
-  const loadPendingRecords = useCallback(() => {
+  // Fetch pending and failed records from db
+  const loadSyncRecords = useCallback(() => {
     if (!currentLedger?.ledger_key) return;
 
     try {
       const records = getPendingSyncRecords(db, currentLedger.ledger_key);
-      const allPending = [
+      const allRecords = [
         ...records.logs.map((l) => ({ ...l, type: 'LOG EXPENSE' })),
         ...records.categories.map((c) => ({ ...c, type: 'NEW CATEGORY' })),
         ...records.settlements.map((s) => ({ ...s, type: 'SYSTEM SETTLE' })),
       ];
-      setPendingLogs(allPending);
-      setPendingCount(allPending.length);
+      const pending = allRecords.filter((r) => r.sync_status === 'pending');
+      const failed = allRecords.filter((r) => r.sync_status === 'failed');
+      setSyncRecords(allRecords);
+      setPendingCount(pending.length);
+      setFailedCount(failed.length);
     } catch (error) {
       console.error(error);
     }
-  }, [db, currentLedger, setPendingCount]);
+  }, [db, currentLedger, setPendingCount, setFailedCount]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
-      loadPendingRecords();
+      loadSyncRecords();
     }, 0);
     return () => clearTimeout(timer);
-  }, [loadPendingRecords]);
+  }, [loadSyncRecords]);
 
-  const handleSyncNow = async () => {
+  const handleSync = async () => {
     if (!currentLedger?.ledger_key) return;
 
     setSyncing(true);
+    setError('');
     try {
       const result = await syncAll(db, currentLedger.ledger_key);
-      loadPendingRecords();
+      loadSyncRecords();
 
       if (result.success) {
         Alert.alert('SUCCESS', 'ALL CHANGES UPLOADED SUCCESSFULLY');
       } else {
         const errorMsg = result.errors.join('\n') || 'AN ERROR OCCURRED DURING SYNC';
-        Alert.alert('SYNC FAILED', errorMsg);
+        setError(errorMsg);
       }
-    } catch (error: any) {
-      console.error(error);
-      Alert.alert('SYNC FAILED', error?.message || 'AN ERROR OCCURRED DURING SYNC');
+    } catch (syncError) {
+      console.error(syncError);
+      const message = syncError instanceof Error ? syncError.message : 'AN ERROR OCCURRED DURING SYNC';
+      setError(message);
     } finally {
       setSyncing(false);
     }
@@ -80,6 +87,9 @@ export default function SyncHistoryScreen() {
       subtitle = `Settlement by ${item.settled_by.toUpperCase()}`;
     }
 
+    const pillVariant = item.sync_status === 'failed' ? 'error' : 'warning';
+    const pillLabel = item.sync_status === 'failed' ? 'FAILED' : 'PENDING';
+
     return (
       <NeoCard style={styles.syncCard}>
         <View style={styles.syncRow}>
@@ -96,7 +106,7 @@ export default function SyncHistoryScreen() {
               <Text style={styles.syncSubtitle}>{subtitle}</Text>
             </View>
           </View>
-          <NeoPill variant="warning" label="PENDING" />
+          <NeoPill variant={pillVariant} label={pillLabel} />
         </View>
       </NeoCard>
     );
@@ -110,8 +120,14 @@ export default function SyncHistoryScreen() {
         backAction={() => router.back()}
       />
 
+      <NeoErrorBanner
+        message={error}
+        onDismiss={() => setError('')}
+        style={{ marginHorizontal: 20, marginTop: 16 }}
+      />
+
       <FlatList
-        data={pendingLogs}
+        data={syncRecords}
         renderItem={renderItem}
         keyExtractor={(item, index) => `${item.id}-${index}`}
         contentContainerStyle={styles.listContainer}
@@ -132,13 +148,26 @@ export default function SyncHistoryScreen() {
           marginBottom: insets.bottom > 0 ? insets.bottom : 24,
         }}
       >
-        <NeoButton
-          title={syncing ? 'SYNCING...' : 'SYNC NOW'}
-          onPress={handleSyncNow}
-          variant="primary"
-          disabled={syncing}
-          fullWidth
-        />
+        <View style={styles.buttonRow}>
+          <View style={styles.buttonWrapper}>
+            <NeoButton
+              title={syncing ? 'SYNCING...' : 'SYNC NOW'}
+              onPress={handleSync}
+              variant="primary"
+              disabled={syncing}
+              fullWidth
+            />
+          </View>
+          <View style={styles.buttonWrapper}>
+            <NeoButton
+              title="RETRY FAILED"
+              onPress={handleSync}
+              variant="danger"
+              disabled={syncing || failedCount === 0}
+              fullWidth
+            />
+          </View>
+        </View>
       </NeoCard>
     </View>
   );
@@ -178,5 +207,12 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: Colors.outline,
     marginTop: 2,
+  },
+  buttonRow: {
+    flexDirection: 'row',
+    gap: 12,
+  },
+  buttonWrapper: {
+    flex: 1,
   },
 });

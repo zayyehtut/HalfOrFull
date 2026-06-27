@@ -1,7 +1,9 @@
-import React, { useRef } from 'react';
-import { Pressable, Text, Animated, View, StyleSheet, ViewStyle } from 'react-native';
+import React from 'react';
+import { Pressable, Text, View, StyleSheet, ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { Colors } from '../../constants/colors';
+import { useNeoPress } from './use-neo-press';
 
 interface NeoToggleProps {
   options: [string, string];
@@ -16,33 +18,7 @@ export function NeoToggle({
   onSelect,
   style,
 }: NeoToggleProps) {
-  const pressAnim = useRef(new Animated.Value(0)).current;
-
-  const handlePressIn = () => {
-    Animated.timing(pressAnim, {
-      toValue: 1,
-      duration: 80,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const handlePressOut = () => {
-    Animated.timing(pressAnim, {
-      toValue: 0,
-      duration: 80,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const translateX = pressAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 2],
-  });
-
-  const translateY = pressAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 2],
-  });
+  const { animatedStyle, onPressIn, onPressOut } = useNeoPress();
 
   return (
     <View style={[styles.container, style]}>
@@ -53,9 +29,7 @@ export function NeoToggle({
       <Animated.View
         style={[
           styles.borderBox,
-          {
-            transform: [{ translateX }, { translateY }],
-          },
+          animatedStyle,
         ]}
       >
         <Pressable
@@ -63,8 +37,8 @@ export function NeoToggle({
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             onSelect(0);
           }}
-          onPressIn={handlePressIn}
-          onPressOut={handlePressOut}
+          onPressIn={onPressIn}
+          onPressOut={onPressOut}
           style={[
             styles.option,
             selectedIndex === 0 ? styles.selected : styles.unselected,
@@ -86,8 +60,8 @@ export function NeoToggle({
             Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
             onSelect(1);
           }}
-          onPressIn={handlePressIn}
-          onPressOut={handlePressOut}
+          onPressIn={onPressIn}
+          onPressOut={onPressOut}
           style={[
             styles.option,
             selectedIndex === 1 ? styles.selected : styles.unselected,

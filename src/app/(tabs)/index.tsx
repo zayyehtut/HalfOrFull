@@ -9,7 +9,7 @@ import * as Haptics from 'expo-haptics';
 
 import { useLedgerStore } from '@/stores/ledgerStore';
 import { useCategoryStore } from '@/stores/categoryStore';
-import { softDeleteLog, getCategories, getUnsettledLogs } from '@/db/queries';
+import { getCategories, getUnsettledLogs } from '@/db/queries';
 import { syncAll } from '@/utils/sync';
 import { Colors } from '@/constants/colors';
 import { resolveIcon } from '@/utils/resolveIcon';
@@ -57,13 +57,9 @@ export default function LedgerDashboard() {
         {
           text: 'DELETE',
           style: 'destructive',
-          onPress: () => {
+          onPress: async () => {
             if (!currentLedger?.ledger_key) return;
-            softDeleteLog(db, logId);
-            removeLog(logId);
-            syncAll(db, currentLedger.ledger_key).catch((err) => {
-              console.error('Delete sync failed:', err);
-            });
+            await removeLog(logId);
           },
         },
       ]

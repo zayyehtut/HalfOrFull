@@ -6,10 +6,10 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NeoButton, NeoCard, NeoDialog, NeoHeader, NeoIconButton, NeoInput } from '@/components/neo';
+import { NeoErrorBanner } from '@/components/NeoErrorBanner';
 import { useLedgerStore } from '@/stores/ledgerStore';
 import { useCategoryStore } from '@/stores/categoryStore';
-import { insertCategory, softDeleteCategory, getCategories } from '@/db/queries';
-import { syncAll } from '@/utils/sync';
+import { getCategories } from '@/db/queries';
 import { Colors } from '@/constants/colors';
 import { resolveIcon } from '@/utils/resolveIcon';
 import * as Haptics from 'expo-haptics';
@@ -41,6 +41,7 @@ export default function CategoriesScreen() {
   const [selectedIcon, setSelectedIcon] = useState('coffee');
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [categoryToDelete, setCategoryToDelete] = useState<{ id: string; name: string } | null>(null);
+  const [error, setError] = useState('');
   const [keyboardHeight, setKeyboardHeight] = useState(0);
   const scrollRef = useRef<ScrollView>(null);
 
@@ -72,14 +73,14 @@ export default function CategoriesScreen() {
     }
   }, [db, currentLedger, setCategories]);
 
-  const handleAddCategory = () => {
+  const handleAddCategory = async () => {
     if (!newCatName.trim()) {
       Alert.alert('REQUIRED', 'PLEASE ENTER A CATEGORY NAME');
       return;
     }
 
     if (!currentLedger?.ledger_key) {
-      Alert.alert('ERROR', 'NO ACTIVE LEDGER DETECTED');
+      setError('NO ACTIVE LEDGER DETECTED');
       return;
     }
 
@@ -100,27 +101,19 @@ export default function CategoriesScreen() {
         icon: selectedIcon,
       };
 
-      // 1. Write to database
-      const inserted = insertCategory(db, categoryData);
+      // Write to database and add to store via store action
+      await addCategory(categoryData);
 
-      // 2. Add to store
-      addCategory(inserted);
-
-      // Trigger background sync
-      syncAll(db, currentLedger.ledger_key).catch((err) => {
-        console.error('Add category sync failed:', err);
-      });
-
-      // 3. Reset form
+      // Reset form
       setNewCatName('');
     } catch (error) {
       console.error(error);
-      Alert.alert('ERROR', 'FAILED TO CREATE CATEGORY');
+      setError('FAILED TO CREATE CATEGORY');
     }
   };
 
-  const handleDeleteCategory = (categoryId: string, name: string) => {
-    if (name.toLowerCase() === 'other') {
+  const handleDeleteCategory = (categoryId: string, name: string, isDefault: boolean) => {
+    if (isDefault) {
       Alert.alert('RESTRICTED', 'THE "OTHER" CATEGORY CANNOT BE DELETED');
       return;
     }
@@ -130,20 +123,23 @@ export default function CategoriesScreen() {
     setDeleteDialogOpen(true);
   };
 
-  const confirmDeleteCategory = () => {
+  const confirmDeleteCategory = async () => {
     if (!categoryToDelete) return;
     if (!currentLedger?.ledger_key) {
       setDeleteDialogOpen(false);
       return;
     }
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    softDeleteCategory(db, categoryToDelete.id);
-    removeCategory(categoryToDelete.id);
-    syncAll(db, currentLedger.ledger_key).catch((err) => {
-      console.error('Delete category sync failed:', err);
-    });
-    setDeleteDialogOpen(false);
-    setCategoryToDelete(null);
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      await removeCategory(categoryToDelete.id);
+      setDeleteDialogOpen(false);
+      setCategoryToDelete(null);
+    } catch (error) {
+      console.error(error);
+      setError('FAILED TO DELETE CATEGORY');
+      setDeleteDialogOpen(false);
+      setCategoryToDelete(null);
+    }
   };
 
   const closeDeleteDialog = () => {
@@ -176,10 +172,16 @@ export default function CategoriesScreen() {
         keyboardDismissMode="interactive"
         keyboardShouldPersistTaps="handled"
       >
+        <NeoErrorBanner
+          message={error}
+          onDismiss={() => setError('')}
+          style={{ marginBottom: 16 }}
+        />
+
         {/* Categories List */}
         <View style={styles.listContainer}>
           {activeCategories.map((item) => {
-            const isProtected = item.name.toLowerCase() === 'other';
+            const isProtected = item.is_default;
             const iconName = resolveIcon(item.icon);
 
             return (
@@ -198,7 +200,7 @@ export default function CategoriesScreen() {
                       variant="danger"
                       color={Colors.error}
                       size={20}
-                      onPress={() => handleDeleteCategory(item.id, item.name)}
+                      onPress={() => handleDeleteCategory(item.id, item.name, item.is_default)}
                     />
                   )}
                 </View>

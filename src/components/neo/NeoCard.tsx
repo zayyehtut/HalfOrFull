@@ -1,6 +1,8 @@
-import React, { useRef, ReactNode } from 'react';
-import { Pressable, Animated, View, StyleSheet, ViewStyle } from 'react-native';
+import React, { ReactNode } from 'react';
+import { Pressable, View, StyleSheet, ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { Colors } from '../../constants/colors';
+import { useNeoPress } from './use-neo-press';
 
 type Variant = 'default' | 'subtle' | 'danger';
 
@@ -59,35 +61,7 @@ export function NeoCard({
   header,
   footer,
 }: NeoCardProps) {
-  const pressAnim = useRef(new Animated.Value(0)).current;
-
-  const handlePressIn = () => {
-    if (!onPress) return;
-    Animated.timing(pressAnim, {
-      toValue: 1,
-      duration: 80,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const handlePressOut = () => {
-    if (!onPress) return;
-    Animated.timing(pressAnim, {
-      toValue: 0,
-      duration: 80,
-      useNativeDriver: true,
-    }).start();
-  };
-
-  const translateX = pressAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 2],
-  });
-
-  const translateY = pressAnim.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 2],
-  });
+  const { animatedStyle, onPressIn, onPressOut } = useNeoPress({ disabled: !onPress });
 
   const { layoutStyle, cardStyle, innerStyle } = splitCardStyles(style);
   const variantBg = getVariantBg(variant);
@@ -96,7 +70,8 @@ export function NeoCard({
     <Animated.View
       style={[
         styles.card,
-        { backgroundColor: variantBg, transform: [{ translateX }, { translateY }] },
+        { backgroundColor: variantBg },
+        animatedStyle,
         cardStyle,
       ]}
     >
@@ -104,8 +79,8 @@ export function NeoCard({
       {onPress ? (
         <Pressable
           onPress={onPress}
-          onPressIn={handlePressIn}
-          onPressOut={handlePressOut}
+          onPressIn={onPressIn}
+          onPressOut={onPressOut}
           style={[styles.pressable, innerStyle]}
         >
           {children}

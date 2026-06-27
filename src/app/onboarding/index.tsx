@@ -13,6 +13,7 @@ import { Colors } from '@/constants/colors';
 import { generateShortCode } from '@/utils/keyGenerator';
 import { setLedgerKey } from '@/utils/storage';
 import { NeoHeader, NeoButton, NeoCard, NeoInput } from '@/components/neo';
+import { NeoErrorBanner } from '@/components/NeoErrorBanner';
 
 export default function OnboardingScreen() {
   const db = useSQLiteContext();
@@ -22,6 +23,7 @@ export default function OnboardingScreen() {
   const [ledgerName, setLedgerName] = useState('');
   const [partnerKey, setPartnerKey] = useState('');
   const [showJoinInput, setShowJoinInput] = useState(false);
+  const [error, setError] = useState('');
 
   // Validate UUID format
   const isValidUUID = (uuid: string) => {
@@ -64,7 +66,7 @@ export default function OnboardingScreen() {
       router.replace('/(tabs)');
     } catch (error) {
       console.error(error);
-      Alert.alert('ERROR', 'FAILED TO CREATE LEDGER. PLEASE TRY AGAIN.');
+      setError('FAILED TO CREATE LEDGER. PLEASE TRY AGAIN.');
     }
   };
 
@@ -107,7 +109,7 @@ export default function OnboardingScreen() {
       router.replace('/(tabs)');
     } catch (error) {
       console.error(error);
-      Alert.alert('ERROR', 'FAILED TO JOIN LEDGER. PLEASE TRY AGAIN.');
+      setError('FAILED TO JOIN LEDGER. PLEASE TRY AGAIN.');
     }
   };
 
@@ -119,6 +121,12 @@ export default function OnboardingScreen() {
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
       >
+        <NeoErrorBanner
+          message={error}
+          onDismiss={() => setError('')}
+          style={{ marginBottom: 16, width: '100%', maxWidth: 400 }}
+        />
+
         {/* Input Identifier */}
         <View style={styles.inputGroup}>
           <NeoInput
@@ -166,9 +174,9 @@ export default function OnboardingScreen() {
             >
               <View style={styles.optionRow}>
                 <View style={styles.optionTextCol}>
-                  <Text style={styles.optionTitle}>JOIN PARTNER'S LEDGER</Text>
+                  <Text style={styles.optionTitle}>JOIN PARTNER&apos;S LEDGER</Text>
                   <Text style={styles.optionSubtitle}>
-                    Use an existing ledger key to sync with your partner's ledger.
+                    Use an existing ledger key to sync with your partner&apos;s ledger.
                   </Text>
                 </View>
                 <MaterialIcons name="arrow-forward" size={24} color={Colors.onBackground} />

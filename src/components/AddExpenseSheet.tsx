@@ -18,10 +18,10 @@ import * as Haptics from 'expo-haptics';
 import { useLedgerStore } from '@/stores/ledgerStore';
 import { useCategoryStore } from '@/stores/categoryStore';
 import { useUIStore } from '@/stores/uiStore';
-import { insertLog, getCategories } from '@/db/queries';
-import { syncAll } from '@/utils/sync';
+import { getCategories } from '@/db/queries';
 import { Colors } from '@/constants/colors';
 import { NeoButton, NeoToggle, NeoInput, NeoPill } from '@/components/neo';
+import { NeoErrorBanner } from '@/components/NeoErrorBanner';
 
 const SCREEN_HEIGHT = Dimensions.get('window').height;
 
@@ -36,12 +36,13 @@ export default function AddExpenseSheet() {
   const [amount, setAmount] = useState('');
   const [selectedCategoryId, setSelectedCategoryId] = useState(() => {
     const cats = useCategoryStore.getState().categories;
-    const otherCat = cats.find((c) => c.name.toLowerCase() === 'other');
-    return otherCat?.id ?? cats[0]?.id ?? '';
+    const defaultCat = cats.find((c) => c.is_default);
+    return defaultCat?.id ?? cats[0]?.id ?? '';
   });
   const [description, setDescription] = useState('');
   const [splitIndex, setSplitIndex] = useState<0 | 1>(0); // 0 = HALF, 1 = FULL
   const [payerIndex, setPayerIndex] = useState<0 | 1>(0); // 0 = YOU, 1 = PARTNER
+  const [error, setError] = useState('');
   const [slideAnim] = useState(() => new Animated.Value(SCREEN_HEIGHT));
 
   // Hydrate categories from DB on mount (default selection is seeded from the
@@ -74,7 +75,7 @@ export default function AddExpenseSheet() {
     });
   };
 
-  const handleLogExpense = () => {
+  const handleLogExpense = async () => {
     const parsedAmount = parseFloat(amount.replace(/[^0-9.]/g, ''));
     if (isNaN(parsedAmount) || parsedAmount <= 0) {
       Alert.alert('INVALID AMOUNT', 'PLEASE ENTER A VALID POSITIVE NUMBER');
@@ -87,7 +88,7 @@ export default function AddExpenseSheet() {
     }
 
     if (!currentLedger?.ledger_key) {
-      Alert.alert('ERROR', 'NO ACTIVE LEDGER KEY DETECTED');
+      setError('NO ACTIVE LEDGER KEY DETECTED');
       return;
     }
 
@@ -110,23 +111,15 @@ export default function AddExpenseSheet() {
         deleted_at: null,
       };
 
-      // 1. Write to local database
-      const savedLog = insertLog(db, newLog);
+      // Write to local database and update Zustand store via store action
+      await addLog(newLog);
 
-      // 2. Push to Zustand Store
-      addLog(savedLog);
-
-      // 3. Trigger background sync
-      syncAll(db, currentLedger.ledger_key).catch((err) => {
-        console.error('Background sync failed:', err);
-      });
-
-      // 4. Haptic + close sheet
+      // Haptic + close sheet
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       close();
     } catch (error) {
       console.error(error);
-      Alert.alert('ERROR', 'FAILED TO SAVE EXPENSE.');
+      setError('FAILED TO SAVE EXPENSE.');
     }
   };
 
@@ -154,6 +147,12 @@ export default function AddExpenseSheet() {
           contentContainerStyle={styles.scrollContent}
           showsVerticalScrollIndicator={false}
         >
+          <NeoErrorBanner
+            message={error}
+            onDismiss={() => setError('')}
+            style={{ marginBottom: 16 }}
+          />
+
           {/* Amount Input Zone */}
           <View style={styles.amountZone}>
             <Text style={styles.fieldLabelCentered}>AMOUNT</Text>

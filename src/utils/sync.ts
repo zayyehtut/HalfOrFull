@@ -16,6 +16,9 @@ import {
   upsertLogs,
   upsertCategories,
   upsertSettlements,
+  softDeleteLog,
+  softDeleteCategory,
+  softDeleteSettlement,
   getPendingSyncRecords,
   getUnsettledLogs,
   getCategories,
@@ -297,6 +300,12 @@ export class SupabaseSyncService implements SyncService {
             };
             upsertCategories(this.db, [mapped]);
             onUpdate();
+          } else if (payload.eventType === 'DELETE') {
+            const record = payload.old as Category;
+            softDeleteCategory(this.db, record.id);
+            const categories = getCategories(this.db, ledgerKey);
+            useCategoryStore.getState().setCategories(categories);
+            onUpdate();
           }
         },
       )
@@ -317,6 +326,10 @@ export class SupabaseSyncService implements SyncService {
             };
             upsertSettlements(this.db, [mapped]);
             onUpdate();
+          } else if (payload.eventType === 'DELETE') {
+            const record = payload.old as Settlement;
+            softDeleteSettlement(this.db, record.id);
+            onUpdate();
           }
         },
       )
@@ -336,6 +349,12 @@ export class SupabaseSyncService implements SyncService {
               sync_status: 'synced' as const,
             };
             upsertLogs(this.db, [mapped]);
+            onUpdate();
+          } else if (payload.eventType === 'DELETE') {
+            const record = payload.old as Log;
+            softDeleteLog(this.db, record.id);
+            const logs = getUnsettledLogs(this.db, ledgerKey);
+            useLedgerStore.getState().setLogs(logs);
             onUpdate();
           }
         },
