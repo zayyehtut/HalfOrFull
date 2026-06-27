@@ -44,8 +44,15 @@ jobs:
       - name: Configure Android Keystore
         run: |
           # Generate a new Android Keystore if one does not exist.
-          # Use `script` to allocate a pseudo-TTY so EAS can read the piped "y".
-          script -q -c 'echo "y" | eas credentials:configure-build -p android -e preview' /dev/null
+          # Use `expect` to drive the interactive EAS prompt.
+          sudo apt-get update && sudo apt-get install -y expect
+          cat > configure-keystore.exp <<'EOF'
+          spawn eas credentials:configure-build -p android -e preview
+          expect "Generate a new Android Keystore?"
+          send "y\r"
+          expect eof
+          EOF
+          expect configure-keystore.exp
 
       - name: Build Android APK
         id: build
