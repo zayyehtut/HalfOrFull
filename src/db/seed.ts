@@ -34,11 +34,12 @@ export function seedDefaultCategories(
 ): void {
   const insertSQL = `
     INSERT INTO categories (id, ledger_key, name, icon, is_default, sort_order, sync_status)
-    VALUES (?, ?, ?, ?, 1, ?, 'pending');
+    VALUES (?, ?, ?, ?, ?, ?, 'pending');
   `;
 
   DEFAULT_CATEGORIES.forEach((category, index) => {
     const id = Crypto.randomUUID();
-    db.runSync(insertSQL, [id, ledgerKey, category.name, category.icon, index]);
+    const isDefault = category.name === 'Other' ? 1 : 0;
+    db.runSync(insertSQL, [id, ledgerKey, category.name, category.icon, isDefault, index]);
   });
 }
