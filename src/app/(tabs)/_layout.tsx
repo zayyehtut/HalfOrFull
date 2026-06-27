@@ -45,20 +45,16 @@ function CustomTabBar({ state, navigation }: any) {
           onPress={() => handleNavPress(indexRoute, isHomeFocused)}
           style={styles.tabItem}
         >
-          <MaterialIcons
-            name="home"
-            size={26}
-            color={isHomeFocused ? Colors.onBackground : Colors.outline}
-          />
-          <Text
-            style={[
-              styles.tabLabel,
-              { color: isHomeFocused ? Colors.onBackground : Colors.outline },
-            ]}
-          >
-            HOME
-          </Text>
-          {isHomeFocused && <View style={styles.activeIndicator} />}
+          <View style={[styles.tabPill, isHomeFocused && styles.tabPillActive]}>
+            <Text
+              style={[
+                styles.tabLabel,
+                { color: isHomeFocused ? Colors.onBackground : Colors.outline },
+              ]}
+            >
+              HOME
+            </Text>
+          </View>
         </Pressable>
       )}
 
@@ -71,20 +67,16 @@ function CustomTabBar({ state, navigation }: any) {
           onPress={() => handleNavPress(settleRoute, isSettleFocused)}
           style={styles.tabItem}
         >
-          <MaterialIcons
-            name="payments"
-            size={26}
-            color={isSettleFocused ? Colors.onBackground : Colors.outline}
-          />
-          <Text
-            style={[
-              styles.tabLabel,
-              { color: isSettleFocused ? Colors.onBackground : Colors.outline },
-            ]}
-          >
-            SETTLE
-          </Text>
-          {isSettleFocused && <View style={styles.activeIndicator} />}
+          <View style={[styles.tabPill, isSettleFocused && styles.tabPillActive]}>
+            <Text
+              style={[
+                styles.tabLabel,
+                { color: isSettleFocused ? Colors.onBackground : Colors.outline },
+              ]}
+            >
+              SETTLE
+            </Text>
+          </View>
         </Pressable>
       )}
     </View>
@@ -102,7 +94,7 @@ function FloatingFAB() {
     setAddSheetOpen(!addSheetOpen);
   };
 
-  const bottomPosition = Math.max(insets.bottom, 10) + 12;
+  const bottomPosition = Math.max(insets.bottom, 10) + 8;
 
   return (
     <View style={[styles.fabWrapper, { bottom: bottomPosition }]} pointerEvents="box-none">
@@ -155,32 +147,34 @@ const styles = StyleSheet.create({
   barContainer: {
     flexDirection: 'row',
     backgroundColor: Colors.background,
-    borderTopWidth: 3,
+    borderTopWidth: 2,
     borderColor: Colors.border,
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 16,
-    paddingTop: 10,
+    paddingTop: 6,
   },
   tabItem: {
     flex: 1,
-    height: 56,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
     position: 'relative',
   },
+  tabPill: {
+    paddingHorizontal: 20,
+    paddingVertical: 6,
+    borderWidth: 3,
+    borderColor: 'transparent',
+  },
+  tabPillActive: {
+    backgroundColor: Colors.primaryContainer,
+    borderColor: Colors.border,
+  },
   tabLabel: {
     fontFamily: 'Archivo-Narrow-Bold',
-    fontSize: 12,
-    marginTop: 2,
+    fontSize: 16,
     letterSpacing: 0.5,
-  },
-  activeIndicator: {
-    position: 'absolute',
-    bottom: 2,
-    width: 24,
-    height: 3,
-    backgroundColor: Colors.primaryContainer,
   },
   fabSpacer: {
     width: FAB_SIZE + SHADOW_OFFSET,

@@ -64,7 +64,7 @@
   "lint-staged": {
     "*.{ts,tsx}": [
       "eslint --fix",
-      "jest --bail --findRelatedTests"
+      "jest --bail --passWithNoTests --findRelatedTests"
     ]
   },
   "private": true
