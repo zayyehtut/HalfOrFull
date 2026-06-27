@@ -55,6 +55,17 @@ CREATE TABLE IF NOT EXISTS public.settlements (
     sync_status TEXT NOT NULL DEFAULT 'pending' CHECK (sync_status IN ('pending', 'synced', 'failed'))
 );
 
+-- 5. Ledger State
+CREATE TABLE IF NOT EXISTS public.ledger_state (
+    id                  UUID PRIMARY KEY,
+    ledger_key          TEXT NOT NULL UNIQUE,
+    settle_requested_by TEXT CHECK (settle_requested_by IN ('owner', 'member')),
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    deleted_at          TIMESTAMPTZ,
+    sync_status         TEXT NOT NULL DEFAULT 'pending' CHECK (sync_status IN ('pending', 'synced', 'failed'))
+);
+
 -- -----------------------------------------------------------------------------
 -- Enable Row Level Security (RLS)
 -- -----------------------------------------------------------------------------
@@ -63,6 +74,7 @@ ALTER TABLE public.ledgers ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.categories ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.settlements ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.ledger_state ENABLE ROW LEVEL SECURITY;
 
 -- -----------------------------------------------------------------------------
 -- RLS Policies (using x-ledger-key header)
@@ -159,6 +171,28 @@ CREATE POLICY delete_settlements ON public.settlements
     TO anon, authenticated
     USING (ledger_key = (current_setting('request.headers', true)::json->>'x-ledger-key'));
 
+-- 5. Ledger State Policies
+CREATE POLICY select_ledger_state ON public.ledger_state
+    FOR SELECT
+    TO anon, authenticated
+    USING (ledger_key = (current_setting('request.headers', true)::json->>'x-ledger-key'));
+
+CREATE POLICY insert_ledger_state ON public.ledger_state
+    FOR INSERT
+    TO anon, authenticated
+    WITH CHECK (ledger_key = (current_setting('request.headers', true)::json->>'x-ledger-key'));
+
+CREATE POLICY update_ledger_state ON public.ledger_state
+    FOR UPDATE
+    TO anon, authenticated
+    USING (ledger_key = (current_setting('request.headers', true)::json->>'x-ledger-key'))
+    WITH CHECK (ledger_key = (current_setting('request.headers', true)::json->>'x-ledger-key'));
+
+CREATE POLICY delete_ledger_state ON public.ledger_state
+    FOR DELETE
+    TO anon, authenticated
+    USING (ledger_key = (current_setting('request.headers', true)::json->>'x-ledger-key'));
+
 -- -----------------------------------------------------------------------------
 -- Grants
 -- -----------------------------------------------------------------------------
@@ -167,6 +201,7 @@ GRANT ALL ON public.ledgers TO anon, authenticated;
 GRANT ALL ON public.categories TO anon, authenticated;
 GRANT ALL ON public.logs TO anon, authenticated;
 GRANT ALL ON public.settlements TO anon, authenticated;
+GRANT ALL ON public.ledger_state TO anon, authenticated;
 
 -- -----------------------------------------------------------------------------
 -- Realtime Publication
@@ -180,5 +215,6 @@ BEGIN
     ALTER PUBLICATION supabase_realtime ADD TABLE public.categories;
     ALTER PUBLICATION supabase_realtime ADD TABLE public.logs;
     ALTER PUBLICATION supabase_realtime ADD TABLE public.settlements;
+    ALTER PUBLICATION supabase_realtime ADD TABLE public.ledger_state;
   END IF;
 END $$;

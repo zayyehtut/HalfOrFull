@@ -74,3 +74,14 @@ export interface Settlement {
   deleted_at?: string | null;
   sync_status: SyncStatus;
 }
+
+/** Mutable ledger-level state that is synced between the two devices. */
+export interface LedgerState {
+  id: string;
+  ledger_key: string;
+  settle_requested_by?: Role | null;
+  created_at: string;
+  updated_at: string;
+  deleted_at?: string | null;
+  sync_status: SyncStatus;
+}

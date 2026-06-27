@@ -10,12 +10,12 @@ import { useLedgerStore } from '@/stores/ledgerStore';
 import { useSyncStore } from '@/stores/syncStore';
 
 import { Colors } from '@/constants/colors';
-import { NeoButton, NeoCard, NeoDialog, NeoHeader, NeoIconButton } from '@/components/neo';
+import { NeoButton, NeoCard, NeoDialog, NeoHeader, NeoIconButton, NeoPill } from '@/components/neo';
 import { NeoErrorBanner } from '@/components/NeoErrorBanner';
 
 export default function SettleScreen() {
   const insets = useSafeAreaInsets();
-  const { currentLedger, netBalance, settleAll, undoSettle } = useLedgerStore();
+  const { currentLedger, netBalance, ledgerState, settleAll, undoSettle, requestSettle, cancelSettleRequest } = useLedgerStore();
   const { pendingCount } = useSyncStore();
 
   const [showUndo, setShowUndo] = useState(false);
@@ -98,6 +98,30 @@ export default function SettleScreen() {
     }
   };
 
+  const handleRequestSettle = async () => {
+    if (!currentLedger) return;
+
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
+      await requestSettle(currentLedger.role);
+    } catch (error) {
+      console.error(error);
+      setError('FAILED TO REQUEST SETTLE');
+    }
+  };
+
+  const handleCancelRequest = async () => {
+    if (!currentLedger?.ledger_key) return;
+
+    try {
+      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+      await cancelSettleRequest(currentLedger.ledger_key);
+    } catch (error) {
+      console.error(error);
+      setError('FAILED TO CANCEL SETTLE REQUEST');
+    }
+  };
+
   const isZeroBalance = Math.abs(netBalance) < 0.005;
   const absBalance = Math.abs(netBalance);
 
@@ -172,11 +196,30 @@ export default function SettleScreen() {
                   {netBalance > 0 ? 'PARTNER OWES YOU' : 'YOU OWE PARTNER'}
                 </Text>
                 <Text style={styles.cardDescription}>
-                  Confirm settlement once you have exchanged funds outside of the app. This action will reset the running balance to $0.00.
+                  {netBalance > 0
+                    ? 'Confirm settlement once you have exchanged funds outside of the app. This action will reset the running balance to $0.00.'
+                    : 'Let your partner know you are ready to settle. You can cancel the request at any time.'}
                 </Text>
 
-                {/* Settlement Button */}
-                <NeoButton title="CONFIRM SETTLEMENT" onPress={handleSettle} variant="primary" fullWidth />
+                {netBalance > 0 && ledgerState?.settle_requested_by && (
+                  <NeoPill
+                    label="SETTLE REQUESTED"
+                    variant="warning"
+                    icon="notifications"
+                    style={{ marginBottom: 16 }}
+                  />
+                )}
+
+                {netBalance > 0 ? (
+                  <NeoButton title="CONFIRM SETTLEMENT" onPress={handleSettle} variant="primary" fullWidth />
+                ) : (
+                  <NeoButton
+                    title={ledgerState?.settle_requested_by === currentLedger?.role ? 'CANCEL REQUEST' : 'REQUEST SETTLE'}
+                    onPress={ledgerState?.settle_requested_by === currentLedger?.role ? handleCancelRequest : handleRequestSettle}
+                    variant={ledgerState?.settle_requested_by === currentLedger?.role ? 'secondary' : 'primary'}
+                    fullWidth
+                  />
+                )}
               </>
             )}
           </NeoCard>

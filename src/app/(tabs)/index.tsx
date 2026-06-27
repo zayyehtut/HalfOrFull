@@ -137,49 +137,57 @@ export default function LedgerDashboard() {
               const amountBg = isPaidByMe ? 'rgba(74, 222, 128, 0.15)' : 'rgba(248, 113, 113, 0.15)';
               const amountTextColor = isPaidByMe ? Colors.statusPositiveBg : Colors.statusNegativeBg;
 
+              const logRow = (
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.logRow,
+                    pressed && { backgroundColor: Colors.surfaceContainer }
+                  ]}
+                >
+                  <View style={[styles.iconContainer, { backgroundColor: iconBg }]}>
+                    <MaterialIcons name={categoryIcon} size={32} color={Colors.onBackground} />
+                  </View>
+
+                  <View style={styles.logMiddle}>
+                    <Text style={styles.logCategory}>{categoryName.toUpperCase()}</Text>
+                    <Text style={styles.logMeta}>
+                      {isPaidByMe ? 'PAID BY YOU' : 'PAID BY PARTNER'} - {item.split_type.toUpperCase()}
+                    </Text>
+                    {item.description ? (
+                      <Text style={styles.logDesc}>{item.description}</Text>
+                    ) : null}
+                  </View>
+
+                  <View style={[styles.amountContainer, { backgroundColor: amountBg }]}>
+                    <Text style={[styles.logAmount, { color: amountTextColor }]}>
+                      {sign}${displayAmount.toFixed(2)}
+                    </Text>
+                  </View>
+                </Pressable>
+              );
+
               return (
                 <View key={item.id}>
                   {index > 0 && <View style={styles.separator} />}
-                  <Swipeable
-                    renderRightActions={() => (
-                      <Pressable
-                        onPress={() => handleDeleteLog(item.id, item.amount)}
-                        style={styles.deleteAction}
-                      >
-                        <MaterialIcons name="delete" size={28} color="#fff" />
-                      </Pressable>
-                    )}
-                    onSwipeableOpen={() =>
-                      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-                    }
-                  >
-                    <Pressable
-                      style={({ pressed }) => [
-                        styles.logRow,
-                        pressed && { backgroundColor: Colors.surfaceContainer }
-                      ]}
+                  {isPaidByMe ? (
+                    <Swipeable
+                      renderRightActions={() => (
+                        <Pressable
+                          onPress={() => handleDeleteLog(item.id, item.amount)}
+                          style={styles.deleteAction}
+                        >
+                          <MaterialIcons name="delete" size={28} color="#fff" />
+                        </Pressable>
+                      )}
+                      onSwipeableOpen={() =>
+                        Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
+                      }
                     >
-                      <View style={[styles.iconContainer, { backgroundColor: iconBg }]}>
-                        <MaterialIcons name={categoryIcon} size={32} color={Colors.onBackground} />
-                      </View>
-
-                      <View style={styles.logMiddle}>
-                        <Text style={styles.logCategory}>{categoryName.toUpperCase()}</Text>
-                        <Text style={styles.logMeta}>
-                          {isPaidByMe ? 'PAID BY YOU' : 'PAID BY PARTNER'} - {item.split_type.toUpperCase()}
-                        </Text>
-                        {item.description ? (
-                          <Text style={styles.logDesc}>{item.description}</Text>
-                        ) : null}
-                      </View>
-
-                      <View style={[styles.amountContainer, { backgroundColor: amountBg }]}>
-                        <Text style={[styles.logAmount, { color: amountTextColor }]}>
-                          {sign}${displayAmount.toFixed(2)}
-                        </Text>
-                      </View>
-                    </Pressable>
-                  </Swipeable>
+                      {logRow}
+                    </Swipeable>
+                  ) : (
+                    logRow
+                  )}
                 </View>
               );
             })

@@ -8,6 +8,7 @@ import * as Haptics from 'expo-haptics';
 
 import { Colors } from '@/constants/colors';
 import { useUIStore } from '@/stores/uiStore';
+import { useLedgerStore } from '@/stores/ledgerStore';
 import AddExpenseSheet from '@/components/AddExpenseSheet';
 import { useNeoPress } from '@/components/neo/use-neo-press';
 
@@ -16,6 +17,8 @@ const SHADOW_OFFSET = 4;
 
 function CustomTabBar({ state, navigation }: any) {
   const insets = useSafeAreaInsets();
+  const ledgerState = useLedgerStore((s) => s.ledgerState);
+  const hasSettleRequest = ledgerState?.settle_requested_by != null;
 
   const indexRoute = state.routes.find((r: any) => r.name === 'index');
   const settleRoute = state.routes.find((r: any) => r.name === 'settle');
@@ -76,6 +79,7 @@ function CustomTabBar({ state, navigation }: any) {
             >
               SETTLE
             </Text>
+            {hasSettleRequest && <View style={styles.requestDot} />}
           </View>
         </Pressable>
       )}
@@ -175,6 +179,17 @@ const styles = StyleSheet.create({
     fontFamily: 'Archivo-Narrow-Bold',
     fontSize: 16,
     letterSpacing: 0.5,
+  },
+  requestDot: {
+    position: 'absolute',
+    top: -4,
+    right: -4,
+    width: 10,
+    height: 10,
+    borderRadius: 5,
+    backgroundColor: Colors.primaryContainer,
+    borderWidth: 2,
+    borderColor: Colors.border,
   },
   fabSpacer: {
     width: FAB_SIZE + SHADOW_OFFSET,

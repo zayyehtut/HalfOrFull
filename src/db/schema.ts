@@ -63,4 +63,17 @@ export const SCHEMA_SQL: string[] = [
     deleted_at  TEXT,
     sync_status TEXT NOT NULL DEFAULT 'pending' CHECK (sync_status IN ('pending', 'synced', 'failed'))
   );`,
+
+  // -----------------------------------------------------------------------
+  // Ledger State
+  // -----------------------------------------------------------------------
+  `CREATE TABLE IF NOT EXISTS ledger_state (
+    id                  TEXT PRIMARY KEY,
+    ledger_key          TEXT NOT NULL UNIQUE,
+    settle_requested_by TEXT CHECK (settle_requested_by IN ('owner', 'member')),
+    created_at          TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at          TEXT NOT NULL DEFAULT (datetime('now')),
+    deleted_at          TEXT,
+    sync_status         TEXT NOT NULL DEFAULT 'pending' CHECK (sync_status IN ('pending', 'synced', 'failed'))
+  );`,
 ];

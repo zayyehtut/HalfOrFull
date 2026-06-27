@@ -1,18 +1,21 @@
 import { SupabaseSyncService, LocalOnlySyncService, syncAll } from './sync';
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Log, Category, Settlement } from '../types';
+import type { Log, Category, Settlement, LedgerState } from '../types';
 import {
   updateSyncStatus,
   upsertLogs,
   upsertCategories,
   upsertSettlements,
+  upsertLedgerState,
   softDeleteLog,
   softDeleteCategory,
   softDeleteSettlement,
+  softDeleteLedgerState,
   getPendingSyncRecords,
   getUnsettledLogs,
   getCategories,
+  getLedgerState,
 } from '../db/queries';
 
 // Mock DB queries
@@ -21,12 +24,15 @@ jest.mock('../db/queries', () => ({
   upsertLogs: jest.fn(),
   upsertCategories: jest.fn(),
   upsertSettlements: jest.fn(),
+  upsertLedgerState: jest.fn(),
   softDeleteLog: jest.fn(),
   softDeleteCategory: jest.fn(),
   softDeleteSettlement: jest.fn(),
-  getPendingSyncRecords: jest.fn().mockReturnValue({ logs: [], categories: [], settlements: [] }),
+  softDeleteLedgerState: jest.fn(),
+  getPendingSyncRecords: jest.fn().mockReturnValue({ logs: [], categories: [], settlements: [], ledgerState: [] }),
   getUnsettledLogs: jest.fn().mockReturnValue([]),
   getCategories: jest.fn().mockReturnValue([]),
+  getLedgerState: jest.fn().mockReturnValue(null),
 }));
 
 // Mock Supabase helper
@@ -52,7 +58,7 @@ describe('LocalOnlySyncService', () => {
   });
 
   it('push resolves successfully immediately', async () => {
-    const res = await service.push('key-123', { logs: [], categories: [], settlements: [] });
+    const res = await service.push('key-123', { logs: [], categories: [], settlements: [], ledgerState: [] });
     expect(res.success).toBe(true);
     expect(res.syncedCount).toBe(0);
   });
@@ -112,6 +118,17 @@ describe('SupabaseSyncService', () => {
     },
   ];
 
+  const mockLedgerState: LedgerState[] = [
+    {
+      id: 'ls-1',
+      ledger_key: 'key-123',
+      settle_requested_by: 'member',
+      created_at: '2026-06-25T12:00:00Z',
+      updated_at: '2026-06-25T12:00:00Z',
+      sync_status: 'pending',
+    },
+  ];
+
   beforeEach(() => {
     jest.clearAllMocks();
 
@@ -132,28 +149,31 @@ describe('SupabaseSyncService', () => {
   });
 
   describe('push', () => {
-    it('pushes categories, settlements, and logs to Supabase and marks them synced locally', async () => {
+    it('pushes categories, settlements, logs, and ledger state to Supabase and marks them synced locally', async () => {
       mockSupabase.upsert.mockResolvedValue({ error: null });
 
       const res = await service.push('key-123', {
         logs: mockLogs,
         categories: mockCategories,
         settlements: mockSettlements,
+        ledgerState: mockLedgerState,
       });
 
       expect(res.success).toBe(true);
-      expect(res.syncedCount).toBe(3);
+      expect(res.syncedCount).toBe(4);
       expect(res.errors).toEqual([]);
 
-      // Verify correct push order: categories, then settlements, then logs
+      // Verify correct push order: categories, then settlements, then logs, then ledger_state
       expect(mockSupabase.from).toHaveBeenNthCalledWith(1, 'categories');
       expect(mockSupabase.from).toHaveBeenNthCalledWith(2, 'settlements');
       expect(mockSupabase.from).toHaveBeenNthCalledWith(3, 'logs');
+      expect(mockSupabase.from).toHaveBeenNthCalledWith(4, 'ledger_state');
 
       // Verify local status updates
       expect(updateSyncStatus).toHaveBeenCalledWith(mockDb, 'categories', ['cat-1'], 'synced');
       expect(updateSyncStatus).toHaveBeenCalledWith(mockDb, 'settlements', ['settle-1'], 'synced');
       expect(updateSyncStatus).toHaveBeenCalledWith(mockDb, 'logs', ['log-1'], 'synced');
+      expect(updateSyncStatus).toHaveBeenCalledWith(mockDb, 'ledger_state', ['ls-1'], 'synced');
     });
 
     it('retries on failure and marks failed locally on persistent error', async () => {
@@ -164,6 +184,7 @@ describe('SupabaseSyncService', () => {
         logs: [],
         categories: mockCategories,
         settlements: [],
+        ledgerState: [],
       });
 
       expect(res.success).toBe(false);
@@ -188,6 +209,7 @@ describe('SupabaseSyncService', () => {
         logs: [],
         categories: mockCategories,
         settlements: [],
+        ledgerState: [],
       });
 
       expect(res.success).toBe(true);
@@ -211,6 +233,9 @@ describe('SupabaseSyncService', () => {
             if (mockSupabase.from.mock.calls[mockSupabase.from.mock.calls.length - 1][0] === 'logs') {
               return Promise.resolve({ data: mockLogs, error: null });
             }
+            if (mockSupabase.from.mock.calls[mockSupabase.from.mock.calls.length - 1][0] === 'ledger_state') {
+              return Promise.resolve({ data: mockLedgerState, error: null });
+            }
             return Promise.resolve({ data: [], error: null });
           }),
         };
@@ -219,7 +244,7 @@ describe('SupabaseSyncService', () => {
       const res = await service.pull('key-123');
 
       expect(res.success).toBe(true);
-      expect(res.syncedCount).toBe(3);
+      expect(res.syncedCount).toBe(4);
 
       // Verify local upserts were called with marked 'synced' status
       expect(upsertCategories).toHaveBeenCalledWith(mockDb, [
@@ -230,6 +255,9 @@ describe('SupabaseSyncService', () => {
       ]);
       expect(upsertLogs).toHaveBeenCalledWith(mockDb, [
         { ...mockLogs[0], sync_status: 'synced' },
+      ]);
+      expect(upsertLedgerState).toHaveBeenCalledWith(mockDb, [
+        { ...mockLedgerState[0], sync_status: 'synced' },
       ]);
     });
 
@@ -255,6 +283,7 @@ describe('SupabaseSyncService', () => {
       let eventCallbackCategories: Function = () => {};
       let eventCallbackSettlements: Function = () => {};
       let eventCallbackLogs: Function = () => {};
+      let eventCallbackLedgerState: Function = () => {};
 
       mockSupabase.on.mockImplementation((type: string, config: any, cb: Function) => {
         if (config.table === 'categories') {
@@ -263,6 +292,8 @@ describe('SupabaseSyncService', () => {
           eventCallbackSettlements = cb;
         } else if (config.table === 'logs') {
           eventCallbackLogs = cb;
+        } else if (config.table === 'ledger_state') {
+          eventCallbackLedgerState = cb;
         }
         return mockSupabase;
       });
@@ -270,7 +301,7 @@ describe('SupabaseSyncService', () => {
       const unsubscribe = service.subscribe('key-123', onUpdateMock);
 
       expect(mockSupabase.channel).toHaveBeenCalledWith('realtime:ledger:key-123');
-      expect(mockSupabase.on).toHaveBeenCalledTimes(3);
+      expect(mockSupabase.on).toHaveBeenCalledTimes(4);
       expect(mockSupabase.subscribe).toHaveBeenCalled();
 
       // Trigger realtime INSERT event for categories
@@ -303,6 +334,17 @@ describe('SupabaseSyncService', () => {
       ]);
       expect(onUpdateMock).toHaveBeenCalledTimes(3);
 
+      // Trigger realtime INSERT event for ledger_state
+      eventCallbackLedgerState({
+        eventType: 'INSERT',
+        new: mockLedgerState[0],
+      });
+      expect(upsertLedgerState).toHaveBeenCalledWith(mockDb, [
+        { ...mockLedgerState[0], sync_status: 'synced' },
+      ]);
+      expect(getLedgerState).toHaveBeenCalledWith(mockDb, 'key-123');
+      expect(onUpdateMock).toHaveBeenCalledTimes(4);
+
       // Call unsubscribe and verify channel removal
       unsubscribe();
       expect(mockSupabase.removeChannel).toHaveBeenCalled();
@@ -313,6 +355,7 @@ describe('SupabaseSyncService', () => {
       let eventCallbackCategories: Function = () => {};
       let eventCallbackSettlements: Function = () => {};
       let eventCallbackLogs: Function = () => {};
+      let eventCallbackLedgerState: Function = () => {};
 
       mockSupabase.on.mockImplementation((type: string, config: any, cb: Function) => {
         if (config.table === 'categories') {
@@ -321,6 +364,8 @@ describe('SupabaseSyncService', () => {
           eventCallbackSettlements = cb;
         } else if (config.table === 'logs') {
           eventCallbackLogs = cb;
+        } else if (config.table === 'ledger_state') {
+          eventCallbackLedgerState = cb;
         }
         return mockSupabase;
       });
@@ -352,6 +397,15 @@ describe('SupabaseSyncService', () => {
       });
       expect(softDeleteSettlement).toHaveBeenCalledWith(mockDb, 'settle-1');
       expect(onUpdateMock).toHaveBeenCalledTimes(3);
+
+      // Trigger realtime DELETE event for ledger_state
+      eventCallbackLedgerState({
+        eventType: 'DELETE',
+        old: mockLedgerState[0],
+      });
+      expect(softDeleteLedgerState).toHaveBeenCalledWith(mockDb, 'ls-1');
+      expect(getLedgerState).toHaveBeenCalledWith(mockDb, 'key-123');
+      expect(onUpdateMock).toHaveBeenCalledTimes(4);
     });
   });
 });
@@ -366,16 +420,17 @@ describe('syncAll', () => {
     jest.clearAllMocks();
   });
 
-  it('runs syncAll successfully and updates Zustand stores', async () => {
-    const res = await syncAll(mockDb, 'key-123');
-    expect(res.success).toBe(true);
-    expect(res.syncedCount).toBe(0);
-    expect(res.errors).toEqual([]);
+    it('runs syncAll successfully and updates Zustand stores', async () => {
+      const res = await syncAll(mockDb, 'key-123');
+      expect(res.success).toBe(true);
+      expect(res.syncedCount).toBe(0);
+      expect(res.errors).toEqual([]);
 
-    // Check query calls
-    expect(getPendingSyncRecords).toHaveBeenCalledWith(mockDb, 'key-123');
-    expect(getUnsettledLogs).toHaveBeenCalledWith(mockDb, 'key-123');
-    expect(getCategories).toHaveBeenCalledWith(mockDb, 'key-123');
+      // Check query calls
+      expect(getPendingSyncRecords).toHaveBeenCalledWith(mockDb, 'key-123');
+      expect(getUnsettledLogs).toHaveBeenCalledWith(mockDb, 'key-123');
+      expect(getCategories).toHaveBeenCalledWith(mockDb, 'key-123');
+      expect(getLedgerState).toHaveBeenCalledWith(mockDb, 'key-123');
+    });
   });
-});
 

@@ -15,9 +15,13 @@ import {
   upsertLogs,
   upsertCategories,
   upsertSettlements,
+  getLedgerState,
+  upsertLedgerState,
+  updateSettleRequest,
+  softDeleteLedgerState,
 } from './queries';
 import { createTestDatabase } from './testDatabase';
-import type { Log, Category, Ledger, Settlement } from '../types';
+import type { Log, Category, Ledger, Settlement, LedgerState } from '../types';
 import type { SQLiteDatabase } from 'expo-sqlite';
 
 jest.mock('expo-crypto', () => ({
@@ -293,6 +297,90 @@ describe('SQLite Database Queries', () => {
       const updated = getPendingSyncRecords(db, 'key-123');
       expect(updated.settlements.length).toBe(1);
       expect(updated.settlements[0].settled_by).toBe('owner');
+    });
+  });
+
+  describe('ledger_state queries', () => {
+    it('returns null when no ledger_state exists', () => {
+      const state = getLedgerState(db, 'key-123');
+      expect(state).toBeNull();
+    });
+
+    it('creates and updates a settle request', () => {
+      updateSettleRequest(db, 'key-123', 'member');
+
+      const state = getLedgerState(db, 'key-123');
+      expect(state).not.toBeNull();
+      expect(state?.settle_requested_by).toBe('member');
+      expect(state?.sync_status).toBe('pending');
+
+      updateSettleRequest(db, 'key-123', 'owner');
+      const updated = getLedgerState(db, 'key-123');
+      expect(updated?.settle_requested_by).toBe('owner');
+      expect(updated?.sync_status).toBe('pending');
+    });
+
+    it('clears a settle request', () => {
+      updateSettleRequest(db, 'key-123', 'member');
+      expect(getLedgerState(db, 'key-123')?.settle_requested_by).toBe('member');
+
+      updateSettleRequest(db, 'key-123', null);
+      const cleared = getLedgerState(db, 'key-123');
+      expect(cleared?.settle_requested_by).toBeNull();
+      expect(cleared?.sync_status).toBe('pending');
+    });
+
+    it('soft-deletes ledger_state', () => {
+      updateSettleRequest(db, 'key-123', 'member');
+      const state = getLedgerState(db, 'key-123');
+      expect(state).not.toBeNull();
+
+      softDeleteLedgerState(db, state!.id);
+      expect(getLedgerState(db, 'key-123')).toBeNull();
+    });
+
+    it('upserts ledger_state records on conflict', () => {
+      const state: LedgerState = {
+        id: 'ls-1',
+        ledger_key: 'key-123',
+        settle_requested_by: 'owner',
+        created_at: new Date().toISOString(),
+        updated_at: new Date().toISOString(),
+        deleted_at: null,
+        sync_status: 'synced',
+      };
+
+      upsertLedgerState(db, [state]);
+      const inserted = getLedgerState(db, 'key-123');
+      expect(inserted?.settle_requested_by).toBe('owner');
+      expect(inserted?.sync_status).toBe('synced');
+
+      upsertLedgerState(db, [{ ...state, settle_requested_by: 'member', sync_status: 'pending' }]);
+      const updated = getLedgerState(db, 'key-123');
+      expect(updated?.settle_requested_by).toBe('member');
+      expect(updated?.sync_status).toBe('pending');
+    });
+
+    it('includes ledger_state in pending sync records', () => {
+      updateSettleRequest(db, 'key-123', 'owner');
+
+      const pending = getPendingSyncRecords(db, 'key-123');
+      expect(pending.ledgerState.length).toBe(1);
+      expect(pending.ledgerState[0]?.settle_requested_by).toBe('owner');
+    });
+
+    it('updates ledger_state sync status', () => {
+      updateSettleRequest(db, 'key-123', 'owner');
+      const state = getLedgerState(db, 'key-123');
+
+      updateSyncStatus(db, 'ledger_state', [state!.id], 'synced');
+      const synced = getLedgerState(db, 'key-123');
+      expect(synced?.sync_status).toBe('synced');
+
+      updateSyncStatus(db, 'ledger_state', [state!.id], 'failed');
+      const failed = getPendingSyncRecords(db, 'key-123');
+      expect(failed.ledgerState.length).toBe(1);
+      expect(failed.ledgerState[0]?.sync_status).toBe('failed');
     });
   });
 });

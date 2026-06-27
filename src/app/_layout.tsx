@@ -17,7 +17,7 @@ import {
 import { useLedgerStore } from '@/stores/ledgerStore';
 import { useCategoryStore } from '@/stores/categoryStore';
 import { useUIStore } from '@/stores/uiStore';
-import { getLedger, getUnsettledLogs, initializeDatabase, getCategories } from '@/db/queries';
+import { getLedger, getUnsettledLogs, initializeDatabase, getCategories, getLedgerState } from '@/db/queries';
 import { setDatabase } from '@/db/database';
 import { Colors } from '@/constants/colors';
 import { getSupabaseClient } from '@/utils/supabase';
@@ -32,7 +32,7 @@ SplashScreen.preventAutoHideAsync();
 
 function AppContent() {
   const db = useSQLiteContext();
-  const { isOnboarded, currentLedger, setCurrentLedger, setLogs, setIsOnboarded } = useLedgerStore();
+  const { isOnboarded, currentLedger, setCurrentLedger, setLogs, setLedgerState, setIsOnboarded } = useLedgerStore();
   const keyShareOpen = useUIStore((s) => s.keyShareOpen);
   const [isHydrated, setIsHydrated] = useState(false);
 
@@ -52,6 +52,8 @@ function AppContent() {
             setLogs(logs);
             const categories = getCategories(db, ledgerKey);
             useCategoryStore.getState().setCategories(categories);
+            const ledgerState = getLedgerState(db, ledgerKey);
+            setLedgerState(ledgerState);
             setIsOnboarded(true);
           } else {
             setIsOnboarded(false);
@@ -67,7 +69,7 @@ function AppContent() {
       }
     }
     loadLedger();
-  }, [db, setCurrentLedger, setIsOnboarded, setLogs]);
+  }, [db, setCurrentLedger, setIsOnboarded, setLogs, setLedgerState]);
 
   useEffect(() => {
     if (!isHydrated) return;
@@ -106,13 +108,15 @@ function AppContent() {
       setLogs(logs);
       const categories = getCategories(db, ledgerKey);
       useCategoryStore.getState().setCategories(categories);
+      const ledgerState = getLedgerState(db, ledgerKey);
+      setLedgerState(ledgerState);
     });
 
     return () => {
       cancelled = true;
       unsubscribe();
     };
-  }, [isOnboarded, currentLedger, db, setLogs]);
+  }, [isOnboarded, currentLedger, db, setLogs, setLedgerState]);
 
   if (!isHydrated) {
     return (

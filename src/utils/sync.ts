@@ -10,18 +10,21 @@
 
 import type { SQLiteDatabase } from 'expo-sqlite';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { Log, Category, Settlement } from '../types';
+import type { Log, Category, Settlement, LedgerState } from '../types';
 import {
   updateSyncStatus,
   upsertLogs,
   upsertCategories,
   upsertSettlements,
+  upsertLedgerState,
   softDeleteLog,
   softDeleteCategory,
   softDeleteSettlement,
+  softDeleteLedgerState,
   getPendingSyncRecords,
   getUnsettledLogs,
   getCategories,
+  getLedgerState,
 } from '../db/queries';
 import { getSupabaseClient } from './supabase';
 import { useSyncStore } from '../stores/syncStore';
@@ -59,6 +62,7 @@ export interface SyncService {
       logs: Log[];
       categories: Category[];
       settlements: Settlement[];
+      ledgerState: LedgerState[];
     },
   ): Promise<SyncResult>;
 
@@ -122,6 +126,7 @@ export class LocalOnlySyncService implements SyncService {
       logs: Log[];
       categories: Category[];
       settlements: Settlement[];
+      ledgerState: LedgerState[];
     },
   ): Promise<SyncResult> {
     // No-op: nothing to push in offline mode.
@@ -158,17 +163,19 @@ export class SupabaseSyncService implements SyncService {
       logs: Log[];
       categories: Category[];
       settlements: Settlement[];
+      ledgerState: LedgerState[];
     },
   ): Promise<SyncResult> {
     let success = true;
     let syncedCount = 0;
     const errors: string[] = [];
 
-    // Push sequence to avoid foreign key errors: Categories -> Settlements -> Logs
+    // Push sequence to avoid foreign key errors: Categories -> Settlements -> Logs -> Ledger State
     const tablesToPush = [
       { key: 'categories' as const, name: 'categories' as const },
       { key: 'settlements' as const, name: 'settlements' as const },
       { key: 'logs' as const, name: 'logs' as const },
+      { key: 'ledgerState' as const, name: 'ledger_state' as const },
     ];
 
     for (const { key, name } of tablesToPush) {
@@ -246,6 +253,16 @@ export class SupabaseSyncService implements SyncService {
         throw new Error(`Logs pull failed: ${logsError.message}`);
       }
 
+      // 4. Pull ledger state
+      const { data: ledgerStateData, error: ledgerStateError } = await this.supabase
+        .from('ledger_state')
+        .select('*')
+        .eq('ledger_key', ledgerKey);
+
+      if (ledgerStateError) {
+        throw new Error(`Ledger state pull failed: ${ledgerStateError.message}`);
+      }
+
       // Map pulled records to ensure they are marked 'synced' locally and handle booleans
       const mappedCategories = (categoriesData || []).map((c: any) => ({
         ...c,
@@ -263,12 +280,18 @@ export class SupabaseSyncService implements SyncService {
         sync_status: 'synced' as const,
       }));
 
-      // Merge into local SQLite database in correct order (Categories -> Settlements -> Logs)
+      const mappedLedgerState = (ledgerStateData || []).map((ls: any) => ({
+        ...ls,
+        sync_status: 'synced' as const,
+      }));
+
+      // Merge into local SQLite database in correct order (Categories -> Settlements -> Logs -> Ledger State)
       upsertCategories(this.db, mappedCategories);
       upsertSettlements(this.db, mappedSettlements);
       upsertLogs(this.db, mappedLogs);
+      upsertLedgerState(this.db, mappedLedgerState);
 
-      syncedCount = mappedCategories.length + mappedSettlements.length + mappedLogs.length;
+      syncedCount = mappedCategories.length + mappedSettlements.length + mappedLogs.length + mappedLedgerState.length;
     } catch (err: any) {
       success = false;
       errors.push(err?.message || String(err));
@@ -359,6 +382,34 @@ export class SupabaseSyncService implements SyncService {
           }
         },
       )
+      .on(
+        'postgres_changes',
+        {
+          event: '*',
+          schema: 'public',
+          table: 'ledger_state',
+          filter: `ledger_key=eq.${ledgerKey}`,
+        },
+        (payload) => {
+          if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
+            const record = payload.new as LedgerState;
+            const mapped = {
+              ...record,
+              sync_status: 'synced' as const,
+            };
+            upsertLedgerState(this.db, [mapped]);
+            const ledgerState = getLedgerState(this.db, ledgerKey);
+            useLedgerStore.getState().setLedgerState(ledgerState);
+            onUpdate();
+          } else if (payload.eventType === 'DELETE') {
+            const record = payload.old as LedgerState;
+            softDeleteLedgerState(this.db, record.id);
+            const ledgerState = getLedgerState(this.db, ledgerKey);
+            useLedgerStore.getState().setLedgerState(ledgerState);
+            onUpdate();
+          }
+        },
+      )
       .subscribe();
 
     return () => {
@@ -392,7 +443,7 @@ export async function syncAll(db: SQLiteDatabase, ledgerKey: string): Promise<Sy
   // Guard against the db being closed (e.g. during Fast Refresh or app
   // backgrounding) — if the connection is gone, return what we have.
   try {
-    const tables: ('logs' | 'categories' | 'settlements')[] = ['logs', 'categories', 'settlements'];
+    const tables: ('logs' | 'categories' | 'settlements' | 'ledger_state')[] = ['logs', 'categories', 'settlements', 'ledger_state'];
     let pendingCount = 0;
     let failedCount = 0;
 
@@ -421,6 +472,9 @@ export async function syncAll(db: SQLiteDatabase, ledgerKey: string): Promise<Sy
 
     const categories = getCategories(db, ledgerKey);
     useCategoryStore.getState().setCategories(categories);
+
+    const ledgerState = getLedgerState(db, ledgerKey);
+    useLedgerStore.getState().setLedgerState(ledgerState);
   } catch (dbErr) {
     // Db was closed mid-sync (Fast Refresh / app backgrounded). The push/pull
     // already completed; just skip the local store refresh.

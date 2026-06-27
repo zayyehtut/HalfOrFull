@@ -80,7 +80,7 @@ describe('ledgerStore actions with real SQLite', () => {
       amount: 80,
       category_id: category.id,
       description: 'Taxi',
-      paid_by: 'member',
+      paid_by: 'owner',
       split_type: 'full',
       status: 'unsettled',
       settlement_id: null,
@@ -147,5 +147,47 @@ describe('ledgerStore actions with real SQLite', () => {
       'No active ledger'
     );
     expect(useLedgerStore.getState().error?.type).toBe('not_found');
+  });
+
+  it('requests and cancels settlement', async () => {
+    await useLedgerStore.getState().requestSettle('owner');
+
+    let state = useLedgerStore.getState();
+    expect(state.ledgerState?.settle_requested_by).toBe('owner');
+    expect(state.ledgerState?.sync_status).toBe('pending');
+    expect(useSyncStore.getState().pendingCount).toBe(1);
+
+    await useLedgerStore.getState().cancelSettleRequest(ledger.ledger_key);
+
+    state = useLedgerStore.getState();
+    expect(state.ledgerState?.settle_requested_by).toBeNull();
+    expect(useSyncStore.getState().pendingCount).toBe(2);
+  });
+
+  it('clears settle request when settling all', async () => {
+    await useLedgerStore.getState().requestSettle('owner');
+    expect(useLedgerStore.getState().ledgerState?.settle_requested_by).toBe('owner');
+
+    const category = await useCategoryStore
+      .getState()
+      .addCategory({ ledger_key: ledger.ledger_key, name: 'Bills', icon: 'receipt' });
+
+    await useLedgerStore.getState().addLog({
+      id: 'log-settle',
+      ledger_key: ledger.ledger_key,
+      amount: 100,
+      category_id: category.id,
+      description: 'Gas',
+      paid_by: 'owner',
+      split_type: 'half',
+      status: 'unsettled',
+      settlement_id: null,
+      deleted_at: null,
+    });
+
+    await useLedgerStore.getState().settleAll('owner');
+
+    expect(useLedgerStore.getState().ledgerState?.settle_requested_by).toBeNull();
+    expect(useSyncStore.getState().pendingCount).toBe(5);
   });
 });

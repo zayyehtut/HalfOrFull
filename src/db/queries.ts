@@ -8,7 +8,7 @@
 
 import type { SQLiteDatabase } from 'expo-sqlite';
 import * as Crypto from 'expo-crypto';
-import type { Log, Category, Settlement, Role, Ledger } from '../types';
+import type { Log, Category, Settlement, Role, Ledger, LedgerState } from '../types';
 import { SCHEMA_SQL } from './schema';
 
 // ---------------------------------------------------------------------------
@@ -337,6 +337,115 @@ export function undoSettlement(
 }
 
 // ---------------------------------------------------------------------------
+// Ledger State
+// ---------------------------------------------------------------------------
+
+/**
+ * Fetch the mutable ledger state for a given ledger key.
+ */
+export function getLedgerState(
+  db: SQLiteDatabase,
+  ledgerKey: string,
+): LedgerState | null {
+  return safeDbCall(() =>
+    db.getFirstSync<LedgerState>(
+      `SELECT * FROM ledger_state WHERE ledger_key = ? AND deleted_at IS NULL`,
+      [ledgerKey],
+    )
+  );
+}
+
+/**
+ * Upsert a list of ledger state rows.
+ */
+export function upsertLedgerState(
+  db: SQLiteDatabase,
+  ledgerStates: LedgerState[],
+): void {
+  if (ledgerStates.length === 0) return;
+  safeDbCall(() => {
+    db.withTransactionSync(() => {
+      const query = `
+        INSERT INTO ledger_state (
+          id, ledger_key, settle_requested_by, created_at, updated_at, deleted_at, sync_status
+        ) VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(id) DO UPDATE SET
+          ledger_key = excluded.ledger_key,
+          settle_requested_by = excluded.settle_requested_by,
+          created_at = excluded.created_at,
+          updated_at = excluded.updated_at,
+          deleted_at = excluded.deleted_at,
+          sync_status = excluded.sync_status
+      `;
+      for (const state of ledgerStates) {
+        db.runSync(query, [
+          state.id,
+          state.ledger_key,
+          state.settle_requested_by ?? null,
+          state.created_at,
+          state.updated_at,
+          state.deleted_at ?? null,
+          state.sync_status,
+        ]);
+      }
+    });
+  });
+}
+
+/**
+ * Set or clear the settle request flag for a ledger.
+ *
+ * Creates a ledger_state row if one does not already exist and marks it
+ * as pending so the change is pushed on the next sync.
+ */
+export function updateSettleRequest(
+  db: SQLiteDatabase,
+  ledgerKey: string,
+  requestedBy: Role | null,
+): void {
+  safeDbCall(() => {
+    const updatedAt = new Date().toISOString();
+    const existing = db.getFirstSync<{ id: string }>(
+      `SELECT id FROM ledger_state WHERE ledger_key = ?`,
+      [ledgerKey]
+    );
+
+    if (existing) {
+      db.runSync(
+        `UPDATE ledger_state
+         SET settle_requested_by = ?, updated_at = ?, sync_status = 'pending', deleted_at = NULL
+         WHERE id = ?`,
+        [requestedBy, updatedAt, existing.id]
+      );
+    } else {
+      const id = Crypto.randomUUID();
+      const createdAt = updatedAt;
+      db.runSync(
+        `INSERT INTO ledger_state (
+          id, ledger_key, settle_requested_by, created_at, updated_at, deleted_at, sync_status
+        ) VALUES (?, ?, ?, ?, ?, NULL, 'pending')`,
+        [id, ledgerKey, requestedBy, createdAt, updatedAt]
+      );
+    }
+  });
+}
+
+/**
+ * Soft-delete a ledger_state row by setting its `deleted_at` timestamp.
+ */
+export function softDeleteLedgerState(
+  db: SQLiteDatabase,
+  ledgerStateId: string,
+): void {
+  safeDbCall(() => {
+    db.runSync(
+      `UPDATE ledger_state SET deleted_at = ?, sync_status = 'pending' WHERE id = ?`,
+      [new Date().toISOString(), ledgerStateId]
+    );
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Sync
 // ---------------------------------------------------------------------------
 
@@ -350,7 +459,7 @@ export function undoSettlement(
 export function getPendingSyncRecords(
   db: SQLiteDatabase,
   ledgerKey: string,
-): { logs: Log[]; categories: Category[]; settlements: Settlement[] } {
+): { logs: Log[]; categories: Category[]; settlements: Settlement[]; ledgerState: LedgerState[] } {
   return safeDbCall(() => {
     const logs = db.getAllSync<Log>(
       `SELECT * FROM logs WHERE ledger_key = ? AND sync_status IN ('pending', 'failed')`,
@@ -364,8 +473,12 @@ export function getPendingSyncRecords(
       `SELECT * FROM settlements WHERE ledger_key = ? AND sync_status IN ('pending', 'failed')`,
       [ledgerKey]
     );
+    const ledgerState = db.getAllSync<LedgerState>(
+      `SELECT * FROM ledger_state WHERE ledger_key = ? AND sync_status IN ('pending', 'failed')`,
+      [ledgerKey]
+    );
 
-    return { logs, categories, settlements };
+    return { logs, categories, settlements, ledgerState };
   });
 }
 
@@ -374,7 +487,7 @@ export function getPendingSyncRecords(
  */
 export function updateSyncStatus(
   db: SQLiteDatabase,
-  table: 'logs' | 'categories' | 'settlements',
+  table: 'logs' | 'categories' | 'settlements' | 'ledger_state',
   ids: string[],
   status: 'synced' | 'failed',
 ): void {
