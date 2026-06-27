@@ -1,0 +1,407 @@
+/**
+ * Database query functions for Half or Full.
+ *
+ * All SQLite access is funnelled through these typed functions.
+ * Components never call SQLite directly — they go through Zustand stores,
+ * which in turn call these functions.
+ */
+
+import type { SQLiteDatabase } from 'expo-sqlite';
+import * as Crypto from 'expo-crypto';
+import type { Log, Category, Settlement, Role, Ledger } from '../types';
+import { SCHEMA_SQL } from './schema';
+
+// ---------------------------------------------------------------------------
+// Initialization
+// ---------------------------------------------------------------------------
+
+/**
+ * Run all CREATE TABLE statements to ensure the schema exists.
+ *
+ * Safe to call on every app launch — uses IF NOT EXISTS.
+ */
+export function initializeDatabase(db: SQLiteDatabase): void {
+  for (const sql of SCHEMA_SQL) {
+    db.runSync(sql);
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Ledgers
+// ---------------------------------------------------------------------------
+
+/**
+ * Insert a new ledger.
+ */
+export function insertLedger(db: SQLiteDatabase, ledger: Ledger): void {
+  db.runSync(
+    `INSERT INTO ledgers (id, ledger_key, name, short_code, role, created_at, deleted_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [
+      ledger.id,
+      ledger.ledger_key,
+      ledger.name,
+      ledger.short_code,
+      ledger.role,
+      ledger.created_at,
+      ledger.deleted_at || null,
+    ]
+  );
+}
+
+/**
+ * Fetch a ledger by its key.
+ */
+export function getLedger(db: SQLiteDatabase, ledgerKey: string): Ledger | null {
+  return db.getFirstSync<Ledger>(
+    `SELECT * FROM ledgers WHERE ledger_key = ? AND deleted_at IS NULL`,
+    [ledgerKey]
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Logs
+// ---------------------------------------------------------------------------
+
+/**
+ * Insert a new expense log.
+ *
+ * @returns The fully-hydrated Log row (including server-defaulted fields).
+ */
+export function insertLog(
+  db: SQLiteDatabase,
+  log: Omit<Log, 'created_at' | 'sync_status'>,
+): Log {
+  const createdAt = new Date().toISOString();
+  db.runSync(
+    `INSERT INTO logs (id, ledger_key, amount, category_id, description, paid_by, split_type, status, settlement_id, created_at, deleted_at, sync_status)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'pending')`,
+    [
+      log.id,
+      log.ledger_key,
+      log.amount,
+      log.category_id,
+      log.description || null,
+      log.paid_by,
+      log.split_type,
+      log.status || 'unsettled',
+      log.settlement_id || null,
+      createdAt,
+      log.deleted_at || null,
+    ]
+  );
+
+  return {
+    ...log,
+    created_at: createdAt,
+    sync_status: 'pending',
+  };
+}
+
+/**
+ * Fetch all unsettled, non-deleted logs for a ledger.
+ */
+export function getUnsettledLogs(
+  db: SQLiteDatabase,
+  ledgerKey: string,
+): Log[] {
+  return db.getAllSync<Log>(
+    `SELECT * FROM logs WHERE ledger_key = ? AND status = 'unsettled' AND deleted_at IS NULL`,
+    [ledgerKey]
+  );
+}
+
+/**
+ * Soft-delete a log by setting its `deleted_at` timestamp.
+ */
+export function softDeleteLog(
+  db: SQLiteDatabase,
+  logId: string,
+): void {
+  db.runSync(
+    `UPDATE logs SET deleted_at = ?, sync_status = 'pending' WHERE id = ?`,
+    [new Date().toISOString(), logId]
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Categories
+// ---------------------------------------------------------------------------
+
+/**
+ * Insert a new custom category.
+ *
+ * @returns The fully-hydrated Category row.
+ */
+export function insertCategory(
+  db: SQLiteDatabase,
+  category: Pick<Category, 'ledger_key' | 'name' | 'icon'>,
+): Category {
+  const id = Crypto.randomUUID();
+  const createdAt = new Date().toISOString();
+  db.runSync(
+    `INSERT INTO categories (id, ledger_key, name, icon, is_default, sort_order, created_at, deleted_at, sync_status)
+     VALUES (?, ?, ?, ?, 0, 0, ?, NULL, 'pending')`,
+    [id, category.ledger_key, category.name, category.icon, createdAt]
+  );
+
+  return {
+    id,
+    ledger_key: category.ledger_key,
+    name: category.name,
+    icon: category.icon,
+    is_default: false,
+    sort_order: 0,
+    created_at: createdAt,
+    deleted_at: null,
+    sync_status: 'pending',
+  };
+}
+
+/**
+ * Fetch all non-deleted categories for a ledger, ordered by sort_order.
+ */
+export function getCategories(
+  db: SQLiteDatabase,
+  ledgerKey: string,
+): Category[] {
+  return db.getAllSync<Category>(
+    `SELECT * FROM categories WHERE ledger_key = ? AND deleted_at IS NULL ORDER BY sort_order`,
+    [ledgerKey]
+  );
+}
+
+/**
+ * Soft-delete a category by setting its `deleted_at` timestamp.
+ */
+export function softDeleteCategory(
+  db: SQLiteDatabase,
+  categoryId: string,
+): void {
+  db.runSync(
+    `UPDATE categories SET deleted_at = ?, sync_status = 'pending' WHERE id = ? AND is_default = 0`,
+    [new Date().toISOString(), categoryId]
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Settlements
+// ---------------------------------------------------------------------------
+
+/**
+ * Settle all unsettled logs for a ledger.
+ *
+ * Creates a Settlement record and updates every unsettled log's
+ * `status` → 'settled' and `settlement_id` → the new settlement ID.
+ *
+ * @returns The newly created Settlement.
+ */
+export function settleAllLogs(
+  db: SQLiteDatabase,
+  ledgerKey: string,
+  settledBy: Role,
+): Settlement {
+  const settlementId = Crypto.randomUUID();
+  const settledAt = new Date().toISOString();
+
+  db.withTransactionSync(() => {
+    db.runSync(
+      `INSERT INTO settlements (id, ledger_key, settled_by, settled_at, deleted_at, sync_status)
+       VALUES (?, ?, ?, ?, NULL, 'pending')`,
+      [settlementId, ledgerKey, settledBy, settledAt]
+    );
+
+    db.runSync(
+      `UPDATE logs SET status = 'settled', settlement_id = ?, sync_status = 'pending'
+       WHERE ledger_key = ? AND status = 'unsettled' AND deleted_at IS NULL`,
+      [settlementId, ledgerKey]
+    );
+  });
+
+  return {
+    id: settlementId,
+    ledger_key: ledgerKey,
+    settled_by: settledBy,
+    settled_at: settledAt,
+    deleted_at: null,
+    sync_status: 'pending',
+  };
+}
+
+/**
+ * Undo a settlement: soft-delete the Settlement record and revert
+ * all associated logs back to 'unsettled'.
+ */
+export function undoSettlement(
+  db: SQLiteDatabase,
+  settlementId: string,
+): void {
+  db.withTransactionSync(() => {
+    db.runSync(
+      `UPDATE logs SET status = 'unsettled', settlement_id = NULL, sync_status = 'pending'
+       WHERE settlement_id = ?`,
+      [settlementId]
+    );
+
+    db.runSync(
+      `UPDATE settlements SET deleted_at = ?, sync_status = 'pending'
+       WHERE id = ?`,
+      [new Date().toISOString(), settlementId]
+    );
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Sync
+// ---------------------------------------------------------------------------
+
+/**
+ * Retrieve all records with sync_status = 'pending' for a given ledger.
+ *
+ * Used by the SyncService to know what needs to be pushed upstream.
+ */
+export function getPendingSyncRecords(
+  db: SQLiteDatabase,
+  ledgerKey: string,
+): { logs: Log[]; categories: Category[]; settlements: Settlement[] } {
+  const logs = db.getAllSync<Log>(
+    `SELECT * FROM logs WHERE ledger_key = ? AND sync_status = 'pending'`,
+    [ledgerKey]
+  );
+  const categories = db.getAllSync<Category>(
+    `SELECT * FROM categories WHERE ledger_key = ? AND sync_status = 'pending'`,
+    [ledgerKey]
+  );
+  const settlements = db.getAllSync<Settlement>(
+    `SELECT * FROM settlements WHERE ledger_key = ? AND sync_status = 'pending'`,
+    [ledgerKey]
+  );
+
+  return { logs, categories, settlements };
+}
+
+/**
+ * Update the sync_status of multiple records in a specific table.
+ */
+export function updateSyncStatus(
+  db: SQLiteDatabase,
+  table: 'logs' | 'categories' | 'settlements',
+  ids: string[],
+  status: 'synced' | 'failed',
+): void {
+  if (ids.length === 0) return;
+  db.withTransactionSync(() => {
+    const query = `UPDATE ${table} SET sync_status = ? WHERE id = ?`;
+    for (const id of ids) {
+      db.runSync(query, [status, id]);
+    }
+  });
+}
+
+/**
+ * Upsert a list of logs.
+ */
+export function upsertLogs(db: SQLiteDatabase, logs: Log[]): void {
+  if (logs.length === 0) return;
+  db.withTransactionSync(() => {
+    const query = `
+      INSERT INTO logs (
+        id, ledger_key, amount, category_id, description, paid_by, split_type, status, settlement_id, created_at, deleted_at, sync_status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        ledger_key = excluded.ledger_key,
+        amount = excluded.amount,
+        category_id = excluded.category_id,
+        description = excluded.description,
+        paid_by = excluded.paid_by,
+        split_type = excluded.split_type,
+        status = excluded.status,
+        settlement_id = excluded.settlement_id,
+        created_at = excluded.created_at,
+        deleted_at = excluded.deleted_at,
+        sync_status = excluded.sync_status
+    `;
+    for (const log of logs) {
+      db.runSync(query, [
+        log.id,
+        log.ledger_key,
+        log.amount,
+        log.category_id,
+        log.description ?? null,
+        log.paid_by,
+        log.split_type,
+        log.status,
+        log.settlement_id ?? null,
+        log.created_at,
+        log.deleted_at ?? null,
+        log.sync_status,
+      ]);
+    }
+  });
+}
+
+/**
+ * Upsert a list of categories.
+ */
+export function upsertCategories(db: SQLiteDatabase, categories: Category[]): void {
+  if (categories.length === 0) return;
+  db.withTransactionSync(() => {
+    const query = `
+      INSERT INTO categories (
+        id, ledger_key, name, icon, is_default, sort_order, created_at, deleted_at, sync_status
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        ledger_key = excluded.ledger_key,
+        name = excluded.name,
+        icon = excluded.icon,
+        is_default = excluded.is_default,
+        sort_order = excluded.sort_order,
+        created_at = excluded.created_at,
+        deleted_at = excluded.deleted_at,
+        sync_status = excluded.sync_status
+    `;
+    for (const category of categories) {
+      db.runSync(query, [
+        category.id,
+        category.ledger_key,
+        category.name,
+        category.icon,
+        category.is_default ? 1 : 0,
+        category.sort_order,
+        category.created_at,
+        category.deleted_at ?? null,
+        category.sync_status,
+      ]);
+    }
+  });
+}
+
+/**
+ * Upsert a list of settlements.
+ */
+export function upsertSettlements(db: SQLiteDatabase, settlements: Settlement[]): void {
+  if (settlements.length === 0) return;
+  db.withTransactionSync(() => {
+    const query = `
+      INSERT INTO settlements (
+        id, ledger_key, settled_by, settled_at, deleted_at, sync_status
+      ) VALUES (?, ?, ?, ?, ?, ?)
+      ON CONFLICT(id) DO UPDATE SET
+        ledger_key = excluded.ledger_key,
+        settled_by = excluded.settled_by,
+        settled_at = excluded.settled_at,
+        deleted_at = excluded.deleted_at,
+        sync_status = excluded.sync_status
+    `;
+    for (const settlement of settlements) {
+      db.runSync(query, [
+        settlement.id,
+        settlement.ledger_key,
+        settlement.settled_by,
+        settlement.settled_at,
+        settlement.deleted_at ?? null,
+        settlement.sync_status,
+      ]);
+    }
+  });
+}
