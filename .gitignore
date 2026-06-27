@@ -35,6 +35,9 @@ yarn-error.*
 .env.local
 .env*.local
 
+# opencode config (contains secrets)
+opencode.json
+
 # agent handoff docs
 .agents/
 
