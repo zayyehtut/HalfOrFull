@@ -13,7 +13,7 @@
     "android": {
       "package": "com.zayyehtut.halforfull",
       "adaptiveIcon": {
-          "backgroundColor": "#FAF8F5",
+        "backgroundColor": "#FAF8F5",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
@@ -37,7 +37,7 @@
       [
         "expo-splash-screen",
         {
-        "backgroundColor": "#FAF8F5",
+          "backgroundColor": "#FAF8F5",
           "android": {
             "image": "./assets/images/splash-icon.png",
             "imageWidth": 76
@@ -50,6 +50,18 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "router": {
+        "headers": {
+          "Cross-Origin-Embedder-Policy": "credentialless",
+          "Cross-Origin-Opener-Policy": "same-origin"
+        }
+      },
+      "eas": {
+        "projectId": "cce7d55b-c76c-4c20-8233-c4f0e4fc7859"
+      }
+    },
+    "owner": "zayye-expo"
   }
 }
