@@ -44,8 +44,8 @@ jobs:
       - name: Configure Android Keystore
         run: |
           # Generate a new Android Keystore if one does not exist.
-          # Piped "y" answers the "Generate a new Android Keystore?" prompt.
-          echo "y" | eas credentials:configure-build -p android -e preview
+          # Use `script` to allocate a pseudo-TTY so EAS can read the piped "y".
+          script -q -c 'echo "y" | eas credentials:configure-build -p android -e preview' /dev/null
 
       - name: Build Android APK
         id: build
