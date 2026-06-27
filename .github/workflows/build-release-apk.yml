@@ -45,12 +45,12 @@ jobs:
         run: |
           # Generate a new Android Keystore if one does not exist.
           # Piped "y" answers the "Generate a new Android Keystore?" prompt.
-          echo "y" | npx eas credentials:configure-build -p android -e preview
+          echo "y" | eas credentials:configure-build -p android -e preview
 
       - name: Build Android APK
         id: build
         run: |
-          npx eas build -p android -e preview --non-interactive --wait > build-output.txt 2>&1
+          eas build -p android -e preview --non-interactive --wait > build-output.txt 2>&1
           cat build-output.txt
           BUILD_ID=$(grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' build-output.txt | tail -1)
           echo "build_id=$BUILD_ID" >> "$GITHUB_OUTPUT"
@@ -58,7 +58,7 @@ jobs:
       - name: Get APK artifact URL
         id: artifact
         run: |
-          npx eas build:view ${{ steps.build.outputs.build_id }} --json > build-details.json
+          eas build:view ${{ steps.build.outputs.build_id }} --json > build-details.json
           cat build-details.json
           APK_URL=$(node -e "
             const fs = require('fs');
