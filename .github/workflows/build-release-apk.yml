@@ -1,0 +1,82 @@
+name: Build and Release APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version (e.g., 1.0.0)'
+        required: true
+        default: '1.0.0'
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Setup EAS
+        uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Configure Android Keystore
+        run: |
+          # Generate a new Android Keystore if one does not exist.
+          # Piped "y" answers the "Generate a new Android Keystore?" prompt.
+          echo "y" | npx eas credentials:configure-build -p android -e preview
+
+      - name: Build Android APK
+        id: build
+        run: |
+          npx eas build -p android -e preview --non-interactive --wait > build-output.txt 2>&1
+          cat build-output.txt
+          BUILD_ID=$(grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' build-output.txt | tail -1)
+          echo "build_id=$BUILD_ID" >> "$GITHUB_OUTPUT"
+
+      - name: Get APK artifact URL
+        id: artifact
+        run: |
+          npx eas build:view ${{ steps.build.outputs.build_id }} --json > build-details.json
+          cat build-details.json
+          APK_URL=$(node -e "
+            const fs = require('fs');
+            const data = JSON.parse(fs.readFileSync('build-details.json', 'utf8'));
+            const url = data.artifacts?.applicationArchiveUrl || data.artifacts?.buildUrl || '';
+            console.log(url);
+          ")
+          echo "apk_url=$APK_URL" >> "$GITHUB_OUTPUT"
+
+      - name: Download APK
+        run: |
+          curl -L --fail -o half-or-full.apk "${{ steps.artifact.outputs.apk_url }}"
+          ls -lh half-or-full.apk
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.event.inputs.version || github.ref_name }}
+          name: Half or Full v${{ github.event.inputs.version || github.ref_name }}
+          files: half-or-full.apk
+          generate_release_notes: true
