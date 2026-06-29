@@ -41,7 +41,13 @@ export default function AddExpenseSheet() {
   const [splitIndex, setSplitIndex] = useState<0 | 1>(0); // 0 = HALF, 1 = FULL
   const [payerIndex, setPayerIndex] = useState<0 | 1>(0); // 0 = YOU, 1 = PARTNER
   const [error, setError] = useState('');
-  const { animatedStyle, close } = useSlideUpSheet(() => setAddSheetOpen(false));
+  const [contentReady, setContentReady] = useState(false);
+  const { animatedStyle, backdropStyle, close } = useSlideUpSheet(() => setAddSheetOpen(false));
+
+  useEffect(() => {
+    const timer = setTimeout(() => setContentReady(true), 50);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Hydrate categories from DB on mount (default selection is seeded from the
   // eagerly-loaded store above, so no React setState is needed here)
@@ -105,7 +111,9 @@ export default function AddExpenseSheet() {
   return (
     <View style={[styles.overlay, { bottom: tabBarHeight }]}>
       {/* Backdrop */}
-      <Pressable style={styles.backdrop} onPress={close} />
+      <Pressable style={styles.backdrop} onPress={close}>
+        <Animated.View style={[styles.backdropFill, backdropStyle]} />
+      </Pressable>
 
       {/* Bottom sheet */}
       <Animated.View
@@ -119,6 +127,7 @@ export default function AddExpenseSheet() {
         {/* Header with Title */}
         <Text style={styles.title}>ADD EXPENSE</Text>
 
+        {contentReady && (
         <ScrollView
           style={styles.scrollView}
           contentContainerStyle={styles.scrollContent}
@@ -197,6 +206,7 @@ export default function AddExpenseSheet() {
             />
           </View>
         </ScrollView>
+        )}
 
         <View style={[styles.bottomSection, { paddingBottom: 16 + insets.bottom }]}>
           {/* Primary Action */}
@@ -223,6 +233,9 @@ const styles = StyleSheet.create({
     zIndex: 100,
   },
   backdrop: {
+    ...StyleSheet.absoluteFill,
+  },
+  backdropFill: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0,0,0,0.5)',
   },

@@ -1,6 +1,6 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, Text, Pressable, StyleSheet } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { useSharedValue, useAnimatedStyle, withTiming, interpolateColor } from 'react-native-reanimated';
 import { Tabs } from 'expo-router';
 import MaterialIcons from '@expo/vector-icons/MaterialIcons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -94,6 +94,28 @@ function FloatingFAB() {
   const setAddSheetOpen = useUIStore((s) => s.setAddSheetOpen);
   const { animatedStyle, onPressIn, onPressOut } = useNeoPress();
 
+  const isOpen = useSharedValue(0);
+
+  useEffect(() => {
+    isOpen.value = withTiming(addSheetOpen ? 1 : 0, { duration: 200 });
+  }, [addSheetOpen, isOpen]);
+
+  const fabColorStyle = useAnimatedStyle(() => ({
+    backgroundColor: interpolateColor(
+      isOpen.value,
+      [0, 1],
+      [Colors.primaryContainer, Colors.border],
+    ),
+  }));
+
+  const iconAddStyle = useAnimatedStyle(() => ({
+    opacity: 1 - isOpen.value,
+  }));
+
+  const iconCloseStyle = useAnimatedStyle(() => ({
+    opacity: isOpen.value,
+  }));
+
   const handlePress = () => {
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
     setAddSheetOpen(!addSheetOpen);
@@ -108,7 +130,7 @@ function FloatingFAB() {
         style={[
           neoBorder,
           styles.fab,
-          addSheetOpen && styles.fabOpen,
+          fabColorStyle,
           animatedStyle,
         ]}
       >
@@ -120,11 +142,14 @@ function FloatingFAB() {
           accessibilityLabel={addSheetOpen ? 'CLOSE' : 'ADD EXPENSE'}
           accessibilityRole="button"
         >
-          <MaterialIcons
-            name={addSheetOpen ? 'close' : 'add'}
-            size={32}
-            color={addSheetOpen ? Colors.primaryContainer : Colors.border}
-          />
+          <View style={styles.iconStack}>
+            <Animated.View style={[styles.iconAbsolute, iconAddStyle]}>
+              <MaterialIcons name="add" size={32} color={Colors.border} />
+            </Animated.View>
+            <Animated.View style={[styles.iconAbsolute, iconCloseStyle]}>
+              <MaterialIcons name="close" size={32} color={Colors.primaryContainer} />
+            </Animated.View>
+          </View>
         </Pressable>
       </Animated.View>
     </View>
@@ -220,12 +245,16 @@ const styles = StyleSheet.create({
     height: FAB_SIZE,
     backgroundColor: Colors.primaryContainer,
   },
-  fabOpen: {
-    backgroundColor: Colors.border,
-  },
   fabPressable: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  iconStack: {
+    width: 32,
+    height: 32,
+  },
+  iconAbsolute: {
+    position: 'absolute',
   },
 });

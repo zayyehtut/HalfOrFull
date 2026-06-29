@@ -25,7 +25,7 @@ export default function KeyShareSheet() {
   const currentLedger = useLedgerStore((s) => s.currentLedger);
   const setKeyShareOpen = useUIStore((s) => s.setKeyShareOpen);
   const [error, setError] = useState('');
-  const { animatedStyle, close } = useSlideUpSheet(() => setKeyShareOpen(false));
+  const { animatedStyle, backdropStyle, close } = useSlideUpSheet(() => setKeyShareOpen(false));
 
   const fullKey = currentLedger?.ledger_key ?? '';
   const ledgerName = currentLedger?.name ?? '';
@@ -53,7 +53,9 @@ export default function KeyShareSheet() {
   return (
     <View style={[styles.overlay, { bottom: insets.bottom }]}>
       {/* Backdrop */}
-      <Pressable style={styles.backdrop} onPress={close} />
+      <Pressable style={styles.backdrop} onPress={close}>
+        <Animated.View style={[styles.backdropFill, backdropStyle]} />
+      </Pressable>
 
       {/* Bottom sheet */}
       <Animated.View
@@ -96,6 +98,9 @@ const styles = StyleSheet.create({
     zIndex: 100,
   },
   backdrop: {
+    ...StyleSheet.absoluteFill,
+  },
+  backdropFill: {
     ...StyleSheet.absoluteFill,
     backgroundColor: 'rgba(0,0,0,0.5)',
   },
