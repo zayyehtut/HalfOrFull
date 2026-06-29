@@ -1,0 +1,60 @@
+name: Bug Report
+description: Report something that's broken or not working as expected
+title: "[BUG] "
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: Describe the bug clearly. What did you see? What did you expect?
+      placeholder: "When I tap the + button, the sheet appears but flashes black before sliding up."
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: List the exact steps to trigger the bug.
+      placeholder: |
+        1. Open the app
+        2. Go to the Home tab
+        3. Tap the + button
+        4. Notice the black flash
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+      description: What should have happened instead?
+      placeholder: "The backdrop should fade in smoothly without a black flash."
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: How bad is it?
+      options:
+        - Crash / data loss
+        - Broken feature
+        - Visual / polish issue
+        - Minor annoyance
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device / OS
+      description: What device and OS version are you testing on?
+      placeholder: "Pixel 7, Android 14"
+    validations:
+      required: false
+  - type: input
+    id: version
+    attributes:
+      label: APK version
+      description: Which build are you testing? Check the GitHub Release name.
+      placeholder: "dev-abc1234 or v1.0.0"
+    validations:
+      required: false

@@ -1,0 +1,32 @@
+name: Feature Request
+description: Propose a new feature or improvement
+title: "[FEATURE] "
+labels: ["feature"]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What do you want?
+      description: Describe the feature in plain language. What should it do?
+      placeholder: "I want to see a history of all past settlements, not just the current unsettled balance."
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: Why?
+      description: What problem does this solve? Why is it useful?
+      placeholder: "After settling, the logs disappear. I want to look back at what was settled and when."
+    validations:
+      required: true
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: How do we know it's done? List concrete, checkable criteria.
+      placeholder: |
+        - [ ] Settlement history screen accessible from Settings
+        - [ ] Shows date, amount, and who settled for each past settlement
+        - [ ] Sorted newest first
+    validations:
+      required: false

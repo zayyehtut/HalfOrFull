@@ -12,12 +12,16 @@ on:
       - main
     tags:
       - 'v*'
+  pull_request:
+    branches:
+      - main
 
 jobs:
   build-and-release:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      pull-requests: write
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -52,12 +56,22 @@ jobs:
             TAG="${GITHUB_REF_NAME}"
             NAME="Half or Full v${VERSION}"
             PRERELEASE=false
+            MODE="release"
           elif [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
             # Manual dispatch
             VERSION="${{ github.event.inputs.version }}"
             TAG="v${VERSION}"
             NAME="Half or Full v${VERSION}"
             PRERELEASE=false
+            MODE="release"
+          elif [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            # PR build — APK artifact only, no release
+            SHORT_SHA=$(echo "${{ github.event.pull_request.head.sha }}" | cut -c1-7)
+            VERSION="pr-${{ github.event.number }}-${SHORT_SHA}"
+            TAG=""
+            NAME="PR #${{ github.event.number }} build (${SHORT_SHA})"
+            PRERELEASE=true
+            MODE="pr"
           else
             # Push to main — rolling "Latest Build"
             SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
@@ -65,11 +79,14 @@ jobs:
             TAG="latest"
             NAME="Latest Build (${SHORT_SHA})"
             PRERELEASE=true
+            MODE="rolling"
           fi
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
           echo "name=${NAME}" >> "$GITHUB_OUTPUT"
           echo "prerelease=${PRERELEASE}" >> "$GITHUB_OUTPUT"
+          echo "mode=${MODE}" >> "$GITHUB_OUTPUT"
+          echo "pr_number=${{ github.event.number }}" >> "$GITHUB_OUTPUT"
 
       - name: Build Android APK
         id: build
@@ -100,14 +117,29 @@ jobs:
           curl -L --fail -o half-or-full.apk "${{ steps.artifact.outputs.apk_url }}"
           ls -lh half-or-full.apk
 
+      - name: Comment APK link on PR
+        if: steps.context.outputs.mode == 'pr'
+        run: |
+          gh pr comment ${{ steps.context.outputs.pr_number }} --body "## APK Build Ready
+
+          **Download:** [half-or-full.apk](${{ steps.artifact.outputs.apk_url }})
+
+          Install this APK to test the changes in this PR before merging.
+
+          > Build: \`${{ steps.context.outputs.version }}\`
+          > Commit: \`${{ github.event.pull_request.head.sha }}\`"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Clean up previous rolling release
-        if: steps.context.outputs.tag == 'latest'
+        if: steps.context.outputs.mode == 'rolling'
         run: |
           gh release delete latest --yes --cleanup-tag || true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Create GitHub Release
+        if: steps.context.outputs.mode != 'pr'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.context.outputs.tag }}

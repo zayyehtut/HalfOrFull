@@ -137,12 +137,95 @@ src/
 5. **Real SQL in tests.** `src/db/testDatabase.ts` provides a sql.js-backed in-memory `SQLiteDatabase`. Use `createTestDatabase()` for query and integration tests. Avoid mocking `../db/queries` — test against real SQL wherever possible.
 6. **`expo-crypto` mock.** Tests that transitively call `Crypto.randomUUID()` or `digestStringAsync` must `jest.mock('expo-crypto', ...)` with a Node `crypto` shim. See `seed.test.ts` for the pattern.
 
+## Development Workflow
+
+The project follows a 7-phase loop. GitHub Issues are the source of truth for what to build and fix. All work goes through feature branches + PRs — nothing is committed directly to `main`.
+
+### Phase 0: Intake
+
+- User reports a bug or requests a feature.
+- Agent uses the **`qa`** skill for bug intake (files a GitHub Issue with structured details) or **`to-prd`** + **`to-issues`** skills for feature requests (writes a PRD, breaks it into issues).
+- Issues are labeled: `bug` or `feature`, plus a priority label (`priority-low`, `priority-med`, `priority-high`).
+- When an issue is briefed and ready for implementation, add the `agent-ready` label.
+
+### Phase 1: Plan
+
+- Agent picks up an `agent-ready` issue, reads `AGENTS.md`, explores the relevant code.
+- Agent presents a short plan (what files will change, what tests will be added).
+- **User approves the plan** before implementation begins.
+
+### Phase 2: Implement
+
+- Agent creates a branch: `feat/<issue#>-<slug>`, `fix/<issue#>-<slug>`, or `chore/<issue#>-<slug>`.
+- Agent writes code + tests, following all rules in this file.
+- Agent uses the **`implement`** skill for structured implementation, **`tdd`** skill when writing test-first.
+- Agent runs `npm test`, `npm run lint`, `npm run typecheck` locally before committing.
+
+### Phase 3: Review
+
+- Agent self-reviews using the **`review`** skill (Standards axis: does the code follow AGENTS.md? Spec axis: does it match the issue?).
+- Agent runs the **`codebase-health-check`** skill after major changes.
+- Agent commits with conventional commits, linking the issue: `feat: description (#123)`.
+- The `(#123)` suffix auto-closes the linked issue when the PR merges to `main`.
+
+### Phase 4: PR + CI Gate
+
+- Agent pushes the branch and opens a PR using the PR template.
+- PR description includes `Closes #123` and a summary of changes.
+- **CI Quality workflow** (`.github/workflows/quality.yml`) runs lint + test + typecheck. Must be green.
+- **APK Build workflow** builds an APK and comments the download link on the PR.
+- If CI is red, agent fixes and pushes again until green.
+- **User reviews the PR** — approves or requests changes.
+
+### Phase 5: Merge & Release
+
+- User approves → agent merges the PR (squash merge recommended).
+- Push to `main` triggers the APK Build workflow → rolling "Latest Build" GitHub Release.
+- Agent deletes the feature branch.
+- Linked issue auto-closes via the `(#123)` commit reference.
+
+### Phase 6: QA
+
+- User installs the APK from GitHub Releases (or the PR comment for pre-merge testing).
+- User reports bugs → agent files issues via the **`qa`** skill.
+- Bugs flow back to Phase 0.
+- For hard bugs, use the **`diagnosing-bugs`** skill for a structured diagnosis loop.
+
+### Phase 7: Health Check (periodic)
+
+- After major changes or milestones, run the **`codebase-health-check`** skill.
+- Verifies: tooling passes, no secret leaks, no stale debt, no documentation drift.
+
+### Issue Labels
+
+| Label | Meaning |
+|---|---|
+| `bug` | Something is broken |
+| `feature` | New feature or improvement |
+| `chore` | Maintenance, refactoring, dependencies |
+| `agent-ready` | Issue is briefed and ready for the agent to pick up |
+| `in-progress` | Agent is currently working on this |
+| `review-needed` | PR is open, needs user review |
+| `priority-low` | Low priority |
+| `priority-med` | Medium priority |
+| `priority-high` | High priority |
+
+### Agent Gates (where the agent pauses for user approval)
+
+| Gate | Agent pauses | User action |
+|---|---|---|
+| After planning | Presents plan | Approves or adjusts |
+| After PR is open | Notifies user | Reviews PR, approves or requests changes |
+| After merge | Notifies "APK ready" | Tests APK, reports feedback |
+
 ## Git Commit Rules
 
 1. Use conventional commits: `feat:`, `fix:`, `test:`, `chore:`, `docs:`.
 2. One logical change per commit.
-3. Branch naming: `feat/milestone-N-description` (e.g. `feat/milestone-2-onboarding`).
-4. **Pre-commit hook** (Husky + lint-staged) runs `eslint --fix` + `jest --findRelatedTests` on staged files. `tsc --noEmit` runs via the `typecheck` script. A commit that breaks typecheck or lint cannot be made.
+3. Link the issue in the commit message: `feat: description (#123)`.
+4. Branch naming: `feat/<issue#>-<slug>`, `fix/<issue#>-<slug>`, `chore/<issue#>-<slug>`.
+5. **Pre-commit hook** (Husky + lint-staged) runs `eslint --fix` + `jest --findRelatedTests` on staged files. `tsc --noEmit` runs via the `typecheck` script. A commit that breaks typecheck or lint cannot be made.
+6. **CI Quality workflow** runs lint + test + typecheck on every PR. A PR that fails CI cannot be merged.
 
 ## Codebase Health Checks
 
