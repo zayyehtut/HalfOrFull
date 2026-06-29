@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { NeoButton, NeoCard, NeoDialog, NeoHeader, NeoIconButton, NeoInput } from '@/components/neo';
 import { NeoErrorBanner } from '@/components/NeoErrorBanner';
+import { neoBorder } from '@/components/neo/neoStyles';
 import { useLedgerStore } from '@/stores/ledgerStore';
 import { useCategoryStore } from '@/stores/categoryStore';
 import { getCategories } from '@/db/queries';
@@ -188,9 +189,9 @@ export default function CategoriesScreen() {
               <NeoCard key={item.id}>
                 <View style={styles.catRow}>
                   <View style={styles.catLeft}>
-                    <View style={styles.iconBtn}>
-                      <MaterialIcons name={iconName} size={24} color={Colors.onBackground} />
-                    </View>
+                  <View style={[neoBorder, styles.iconBtn]}>
+                    <MaterialIcons name={iconName} size={24} color={Colors.onBackground} />
+                  </View>
                     <Text style={styles.catNameText}>{item.name}</Text>
                   </View>
 
@@ -248,6 +249,7 @@ export default function CategoriesScreen() {
                     setSelectedIcon(iconName);
                   }}
                   style={[
+                    neoBorder,
                     styles.iconStripBtn,
                     isSelected ? styles.iconStripBtnSelected : styles.iconStripBtnUnselected,
                   ]}
@@ -307,8 +309,6 @@ const styles = StyleSheet.create({
   iconBtn: {
     width: 48,
     height: 48,
-    borderWidth: 3,
-    borderColor: Colors.border,
     backgroundColor: Colors.primaryContainer,
     justifyContent: 'center',
     alignItems: 'center',
@@ -358,8 +358,6 @@ const styles = StyleSheet.create({
   iconStripBtn: {
     width: 48,
     height: 48,
-    borderWidth: 3,
-    borderColor: Colors.border,
     justifyContent: 'center',
     alignItems: 'center',
   },

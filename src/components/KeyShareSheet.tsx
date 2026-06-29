@@ -1,14 +1,13 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   Pressable,
   Alert,
-  Animated,
-  Dimensions,
   Share,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -18,27 +17,15 @@ import { useUIStore } from '@/stores/uiStore';
 import { Colors } from '@/constants/colors';
 import { NeoButton } from '@/components/neo';
 import { NeoErrorBanner } from '@/components/NeoErrorBanner';
-
-const SCREEN_HEIGHT = Dimensions.get('window').height;
+import { neoBorder } from '@/components/neo/neoStyles';
+import { useSlideUpSheet } from '@/components/neo/use-slide-up-sheet';
 
 export default function KeyShareSheet() {
   const insets = useSafeAreaInsets();
   const currentLedger = useLedgerStore((s) => s.currentLedger);
   const setKeyShareOpen = useUIStore((s) => s.setKeyShareOpen);
   const [error, setError] = useState('');
-  const [slideAnim] = useState(() => new Animated.Value(SCREEN_HEIGHT));
-
-  // Slide-up animation on mount
-  useEffect(() => {
-    Animated.spring(slideAnim, {
-      toValue: 0,
-      useNativeDriver: true,
-      tension: 80,
-      friction: 12,
-    }).start();
-  }, [slideAnim]);
-
-  const close = () => setKeyShareOpen(false);
+  const { animatedStyle, close } = useSlideUpSheet(() => setKeyShareOpen(false));
 
   const fullKey = currentLedger?.ledger_key ?? '';
   const ledgerName = currentLedger?.name ?? '';
@@ -72,7 +59,7 @@ export default function KeyShareSheet() {
       <Animated.View
         style={[
           styles.sheet,
-          { transform: [{ translateY: slideAnim }] },
+          animatedStyle,
         ]}
       >
         <View style={styles.dragHandle} />
@@ -85,7 +72,7 @@ export default function KeyShareSheet() {
           style={{ marginBottom: 16 }}
         />
 
-        <View style={styles.keyBox}>
+        <View style={[neoBorder, styles.keyBox]}>
           <Text style={styles.keyText} selectable>
             {fullKey}
           </Text>
@@ -148,8 +135,6 @@ const styles = StyleSheet.create({
     marginBottom: 16,
   },
   keyBox: {
-    borderWidth: 3,
-    borderColor: Colors.border,
     backgroundColor: Colors.surfaceContainerHighest,
     padding: 16,
     marginBottom: 20,

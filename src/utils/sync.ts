@@ -25,6 +25,7 @@ import {
   getUnsettledLogs,
   getCategories,
   getLedgerState,
+  deduplicateCategories,
 } from '../db/queries';
 import { getSupabaseClient } from './supabase';
 import { useSyncStore } from '../stores/syncStore';
@@ -470,6 +471,9 @@ export async function syncAll(db: SQLiteDatabase, ledgerKey: string): Promise<Sy
     const unsettledLogs = getUnsettledLogs(db, ledgerKey);
     useLedgerStore.getState().setLogs(unsettledLogs);
 
+    // Collapse any duplicate categories that arrived via pull (self-healing
+    // for ledgers seeded before deterministic IDs were introduced).
+    deduplicateCategories(db, ledgerKey);
     const categories = getCategories(db, ledgerKey);
     useCategoryStore.getState().setCategories(categories);
 

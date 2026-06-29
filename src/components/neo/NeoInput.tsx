@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Colors } from '../../constants/colors';
+import { neoBorder, neoShadowStyle } from './neoStyles';
 
 interface NeoInputProps extends TextInputProps {
   label?: string;
@@ -48,17 +49,15 @@ export function NeoInput({
       {label && <Text style={[styles.label, disabled && styles.labelDisabled]}>{label.toUpperCase()}</Text>}
 
       <View style={styles.container}>
-        {/* Hard Shadow */}
         <View
           style={[
-            styles.shadow,
+            neoShadowStyle(),
             showFocusShadow && styles.focusedShadow,
             disabled && styles.disabledShadow,
           ]}
         />
 
-        {/* Input Field */}
-        <View style={[styles.inputContainer, disabled && styles.inputContainerDisabled]}>
+        <View style={[neoBorder, styles.inputContainer, disabled && styles.inputContainerDisabled]}>
           {icon && (
             <MaterialIcons
               name={icon as any}
@@ -101,14 +100,6 @@ const styles = StyleSheet.create({
     marginRight: 6,
     marginBottom: 6,
   },
-  shadow: {
-    position: 'absolute',
-    top: 6,
-    left: 6,
-    right: -6,
-    bottom: -6,
-    backgroundColor: Colors.shadow,
-  },
   focusedShadow: {
     backgroundColor: Colors.primaryContainer,
   },
@@ -116,8 +107,6 @@ const styles = StyleSheet.create({
     backgroundColor: Colors.outlineVariant,
   },
   inputContainer: {
-    borderWidth: 3,
-    borderColor: Colors.border,
     backgroundColor: Colors.surfaceContainerLowest,
     flexDirection: 'row',
     alignItems: 'center',

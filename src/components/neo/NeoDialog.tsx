@@ -2,6 +2,7 @@ import React from 'react';
 import { Modal, View, Text, Pressable, StyleSheet } from 'react-native';
 import { Colors } from '../../constants/colors';
 import { NeoButton } from './NeoButton';
+import { neoBorder, neoShadowStyle } from './neoStyles';
 
 interface NeoDialogAction {
   label: string;
@@ -33,8 +34,8 @@ export function NeoDialog({
     >
       <Pressable style={styles.backdrop} onPress={onClose}>
         <Pressable style={styles.dialogWrap} onPress={() => {}}>
-          <View style={styles.shadow} />
-          <View style={styles.dialog}>
+          <View style={neoShadowStyle()} />
+          <View style={[neoBorder, styles.dialog]}>
             <Text style={styles.title}>{title}</Text>
             {description && <Text style={styles.description}>{description}</Text>}
             <View style={styles.actions}>
@@ -65,17 +66,7 @@ const styles = StyleSheet.create({
   dialogWrap: {
     position: 'relative',
   },
-  shadow: {
-    position: 'absolute',
-    top: 6,
-    left: 6,
-    right: -6,
-    bottom: -6,
-    backgroundColor: Colors.shadow,
-  },
   dialog: {
-    borderWidth: 3,
-    borderColor: Colors.border,
     backgroundColor: Colors.surface,
     padding: 20,
     minWidth: 280,

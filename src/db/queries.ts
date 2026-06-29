@@ -39,6 +39,22 @@ export class DbError extends Error {
 }
 
 /**
+ * Wrap a thrown error as a typed {@link DbError}.
+ *
+ * If the error is already a `DbError` it is returned unchanged. Otherwise a new
+ * `DbError` of type `'database'` is created. Used both internally by
+ * {@link safeDbCall} and externally by Zustand stores so there is a single
+ * owner of the "convert error to DbError" concept.
+ */
+export function toDbError(error: unknown): DbError {
+  if (error instanceof DbError) {
+    return error;
+  }
+  const message = error instanceof Error ? error.message : 'An unexpected error occurred';
+  return new DbError('database', message, error);
+}
+
+/**
  * Wrap a synchronous database operation so any thrown error is rethrown as a
  * typed {@link DbError}.
  */
@@ -46,12 +62,7 @@ function safeDbCall<T>(fn: () => T): T {
   try {
     return fn();
   } catch (error) {
-    if (error instanceof DbError) {
-      throw error;
-    }
-
-    const message = error instanceof Error ? error.message : 'Database operation failed';
-    throw new DbError('database', message, error);
+    throw toDbError(error);
   }
 }
 
@@ -231,6 +242,90 @@ export function getCategories(
       [ledgerKey]
     )
   );
+}
+
+/**
+ * Fetch a single category by id, **including soft-deleted rows**.
+ *
+ * Used by the dashboard to resolve a log's category label even after that
+ * category has been soft-deleted, so existing bills keep their original label
+ * instead of snapping to "Other".
+ */
+export function getCategoryById(
+  db: SQLiteDatabase,
+  categoryId: string,
+): Category | null {
+  return safeDbCall(() =>
+    db.getFirstSync<Category>(
+      `SELECT * FROM categories WHERE id = ?`,
+      [categoryId],
+    ),
+  );
+}
+
+/**
+ * Fetch all categories for a ledger, including soft-deleted rows.
+ *
+ * Used to build a lookup map for dashboard log display.
+ */
+export function getAllCategoriesIncludingDeleted(
+  db: SQLiteDatabase,
+  ledgerKey: string,
+): Category[] {
+  return safeDbCall(() =>
+    db.getAllSync<Category>(
+      `SELECT * FROM categories WHERE ledger_key = ?`,
+      [ledgerKey],
+    ),
+  );
+}
+
+/**
+ * Collapse duplicate active categories for a ledger.
+ *
+ * For each category name that has more than one active (non-deleted) row, keep
+ * one survivor (preferring `is_default`, else the earliest `created_at`) and
+ * soft-delete the rest. Losers are marked `sync_status = 'pending'` so the
+ * cleanup propagates to Supabase on the next sync.
+ *
+ * This is idempotent: re-running it on an already-deduplicated ledger is a
+ * no-op. No logs are reassigned — existing bills keep their original category
+ * label via {@link getCategoryById}.
+ */
+export function deduplicateCategories(
+  db: SQLiteDatabase,
+  ledgerKey: string,
+): void {
+  safeDbCall(() => {
+    db.withTransactionSync(() => {
+      const dupes = db.getAllSync<{ name: string }>(
+        `SELECT name FROM categories
+         WHERE ledger_key = ? AND deleted_at IS NULL
+         GROUP BY name HAVING COUNT(*) > 1`,
+        [ledgerKey],
+      );
+
+      const deletedAt = new Date().toISOString();
+
+      for (const { name } of dupes) {
+        const rows = db.getAllSync<{ id: string }>(
+          `SELECT id FROM categories
+           WHERE ledger_key = ? AND deleted_at IS NULL AND name = ?
+           ORDER BY is_default DESC, created_at ASC`,
+          [ledgerKey, name],
+        );
+        if (rows.length <= 1) continue;
+
+        const loserIds = rows.slice(1).map((r) => r.id);
+        for (const id of loserIds) {
+          db.runSync(
+            `UPDATE categories SET deleted_at = ?, sync_status = 'pending' WHERE id = ?`,
+            [deletedAt, id],
+          );
+        }
+      }
+    });
+  });
 }
 
 /**

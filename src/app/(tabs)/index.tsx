@@ -9,17 +9,19 @@ import * as Haptics from 'expo-haptics';
 
 import { useLedgerStore } from '@/stores/ledgerStore';
 import { useCategoryStore } from '@/stores/categoryStore';
-import { getCategories, getUnsettledLogs } from '@/db/queries';
+import { getCategories, getAllCategoriesIncludingDeleted, getUnsettledLogs } from '@/db/queries';
 import { syncAll } from '@/utils/sync';
 import { Colors } from '@/constants/colors';
 import { resolveIcon } from '@/utils/resolveIcon';
 import { NeoHeader, NeoIconButton, NeoCard, NeoEmptyState } from '@/components/neo';
+import { neoShadowStyle, neoBorder } from '@/components/neo/neoStyles';
+import type { Category } from '@/types';
 
 export default function LedgerDashboard() {
   const db = useSQLiteContext();
   const insets = useSafeAreaInsets();
   const { currentLedger, logs, netBalance, removeLog, setLogs } = useLedgerStore();
-  const { categories, setCategories } = useCategoryStore();
+  const { setCategories } = useCategoryStore();
 
   const [refreshing, setRefreshing] = useState(false);
 
@@ -33,12 +35,19 @@ export default function LedgerDashboard() {
     }
   }, [db, currentLedger, setCategories, setLogs]);
 
+  // Category lookup including soft-deleted rows, so existing bills keep their
+  // original label after a category is deleted. Always reads the latest from
+  // SQLite so it stays correct after syncs and realtime updates.
+  const categoryMap = currentLedger?.ledger_key
+    ? new Map(getAllCategoriesIncludingDeleted(db, currentLedger.ledger_key).map((c) => [c.id, c] as const))
+    : new Map<string, Category>();
+
   const handleRefresh = async () => {
     if (!currentLedger?.ledger_key) return;
     setRefreshing(true);
     try {
       await syncAll(db, currentLedger.ledger_key);
-      // Reload logs
+      // Reload logs (categoryMap re-reads from SQLite on next render)
       const dbLogs = getUnsettledLogs(db, currentLedger.ledger_key);
       setLogs(dbLogs);
     } catch (error) {
@@ -96,8 +105,8 @@ export default function LedgerDashboard() {
       {/* Pinned Balance Hero */}
       <View style={styles.balanceSection}>
         <View style={styles.balanceBadgeOuter}>
-          <View style={styles.balanceBadgeShadow} />
-          <View style={[styles.balanceBadge, { backgroundColor: balanceBg }]}>
+          <View style={neoShadowStyle()} />
+          <View style={[neoBorder, styles.balanceBadge, { backgroundColor: balanceBg }]}>
             <Text style={styles.balanceBadgeText}>{balanceLabel}</Text>
           </View>
         </View>
@@ -126,7 +135,7 @@ export default function LedgerDashboard() {
           {activeLogs.length > 0 ? (
             activeLogs.map((item, index) => {
               const isPaidByMe = item.paid_by === currentLedger?.role;
-              const category = categories.find((c) => c.id === item.category_id);
+              const category = categoryMap.get(item.category_id);
               const categoryName = category?.name || 'Other';
 
               const categoryIcon = resolveIcon(category?.icon);
@@ -224,17 +233,7 @@ const styles = StyleSheet.create({
     marginBottom: 12,
     transform: [{ rotate: '-2deg' }],
   },
-  balanceBadgeShadow: {
-    position: 'absolute',
-    top: 6,
-    left: 6,
-    right: -6,
-    bottom: -6,
-    backgroundColor: Colors.shadow,
-  },
   balanceBadge: {
-    borderWidth: 3,
-    borderColor: Colors.border,
     paddingHorizontal: 16,
     paddingVertical: 8,
   },

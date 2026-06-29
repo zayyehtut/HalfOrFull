@@ -4,6 +4,7 @@ import { calculateBalance } from '../utils/balance';
 import { getDatabase } from '../db/database';
 import {
   DbError,
+  toDbError,
   insertLog,
   softDeleteLog,
   settleAllLogs,
@@ -12,15 +13,6 @@ import {
   updateSettleRequest,
 } from '../db/queries';
 import { useSyncStore } from './syncStore';
-
-function toDbError(error: unknown): DbError {
-  if (error instanceof DbError) {
-    return error;
-  }
-
-  const message = error instanceof Error ? error.message : 'An unexpected error occurred';
-  return new DbError('database', message, error);
-}
 
 interface LedgerStoreState {
   currentLedger: Ledger | null;

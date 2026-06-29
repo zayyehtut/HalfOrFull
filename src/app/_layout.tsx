@@ -17,7 +17,7 @@ import {
 import { useLedgerStore } from '@/stores/ledgerStore';
 import { useCategoryStore } from '@/stores/categoryStore';
 import { useUIStore } from '@/stores/uiStore';
-import { getLedger, getUnsettledLogs, initializeDatabase, getCategories, getLedgerState } from '@/db/queries';
+import { getLedger, getUnsettledLogs, initializeDatabase, getCategories, getLedgerState, deduplicateCategories } from '@/db/queries';
 import { setDatabase } from '@/db/database';
 import { Colors } from '@/constants/colors';
 import { getSupabaseClient } from '@/utils/supabase';
@@ -50,6 +50,8 @@ function AppContent() {
             setCurrentLedger(ledger);
             const logs = getUnsettledLogs(db, ledgerKey);
             setLogs(logs);
+            // Collapse duplicate categories left over from pre-deterministic seeding.
+            deduplicateCategories(db, ledgerKey);
             const categories = getCategories(db, ledgerKey);
             useCategoryStore.getState().setCategories(categories);
             const ledgerState = getLedgerState(db, ledgerKey);

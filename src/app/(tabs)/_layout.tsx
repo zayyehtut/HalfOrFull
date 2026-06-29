@@ -11,6 +11,7 @@ import { useUIStore } from '@/stores/uiStore';
 import { useLedgerStore } from '@/stores/ledgerStore';
 import AddExpenseSheet from '@/components/AddExpenseSheet';
 import { useNeoPress } from '@/components/neo/use-neo-press';
+import { neoBorder } from '@/components/neo/neoStyles';
 
 const FAB_SIZE = 56;
 const SHADOW_OFFSET = 4;
@@ -105,6 +106,7 @@ function FloatingFAB() {
       <View style={styles.fabShadow} />
       <Animated.View
         style={[
+          neoBorder,
           styles.fab,
           addSheetOpen && styles.fabOpen,
           animatedStyle,
@@ -216,8 +218,6 @@ const styles = StyleSheet.create({
     left: 0,
     width: FAB_SIZE,
     height: FAB_SIZE,
-    borderWidth: 3,
-    borderColor: Colors.border,
     backgroundColor: Colors.primaryContainer,
   },
   fabOpen: {

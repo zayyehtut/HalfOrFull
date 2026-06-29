@@ -15,8 +15,8 @@ jest.mock('../db/database', () => ({
   getDatabase: () => mockGetDatabase(),
 }));
 
-jest.mock('../db/queries', () => ({
-  DbError: class DbError extends Error {
+jest.mock('../db/queries', () => {
+  class DbError extends Error {
     type: string;
     cause?: unknown;
     constructor(type: string, message: string, cause?: unknown) {
@@ -25,14 +25,22 @@ jest.mock('../db/queries', () => ({
       this.type = type;
       this.cause = cause;
     }
-  },
-  insertLog: (...args: unknown[]) => mockInsertLog(...args),
-  softDeleteLog: (...args: unknown[]) => mockSoftDeleteLog(...args),
-  settleAllLogs: (...args: unknown[]) => mockSettleAllLogs(...args),
-  undoSettlement: (...args: unknown[]) => mockUndoSettlement(...args),
-  getLedgerState: (...args: unknown[]) => mockGetLedgerState(...args),
-  updateSettleRequest: (...args: unknown[]) => mockUpdateSettleRequest(...args),
-}));
+  }
+  return {
+    DbError,
+    toDbError: (error: unknown): DbError => {
+      if (error instanceof DbError) return error;
+      const message = error instanceof Error ? error.message : 'An unexpected error occurred';
+      return new DbError('database', message, error);
+    },
+    insertLog: (...args: unknown[]) => mockInsertLog(...args),
+    softDeleteLog: (...args: unknown[]) => mockSoftDeleteLog(...args),
+    settleAllLogs: (...args: unknown[]) => mockSettleAllLogs(...args),
+    undoSettlement: (...args: unknown[]) => mockUndoSettlement(...args),
+    getLedgerState: (...args: unknown[]) => mockGetLedgerState(...args),
+    updateSettleRequest: (...args: unknown[]) => mockUpdateSettleRequest(...args),
+  };
+});
 
 const mockLedger: Ledger = {
   id: 'ledger-1',

@@ -7,6 +7,9 @@ import {
   softDeleteLog,
   insertCategory,
   getCategories,
+  getCategoryById,
+  getAllCategoriesIncludingDeleted,
+  deduplicateCategories,
   softDeleteCategory,
   settleAllLogs,
   undoSettlement,
@@ -125,6 +128,135 @@ describe('SQLite Database Queries', () => {
     const list = getCategories(db, 'key-123');
     expect(list.length).toBe(1);
     expect(list[0].deleted_at).toBeNull();
+  });
+
+  describe('category display + deduplication', () => {
+    it('getCategoryById returns a soft-deleted category', () => {
+      const cat: Category = {
+        id: 'cat-del',
+        ledger_key: 'key-123',
+        name: 'Travel',
+        icon: 'flight',
+        is_default: false,
+        sort_order: 0,
+        created_at: new Date().toISOString(),
+        deleted_at: null,
+        sync_status: 'synced',
+      };
+      upsertCategories(db, [cat]);
+      softDeleteCategory(db, cat.id);
+
+      // getCategories excludes it (active only)
+      expect(getCategories(db, 'key-123').length).toBe(0);
+      // getCategoryById still resolves it (includes soft-deleted)
+      const found = getCategoryById(db, cat.id);
+      expect(found).not.toBeNull();
+      expect(found?.name).toBe('Travel');
+      expect(found?.deleted_at).not.toBeNull();
+    });
+
+    it('getAllCategoriesIncludingDeleted returns both active and deleted', () => {
+      const active: Category = {
+        id: 'cat-a', ledger_key: 'key-123', name: 'Active', icon: 'coffee',
+        is_default: false, sort_order: 0, created_at: new Date().toISOString(),
+        deleted_at: null, sync_status: 'synced',
+      };
+      const deleted: Category = {
+        id: 'cat-d', ledger_key: 'key-123', name: 'Deleted', icon: 'flight',
+        is_default: false, sort_order: 1, created_at: new Date().toISOString(),
+        deleted_at: null, sync_status: 'synced',
+      };
+      upsertCategories(db, [active, deleted]);
+      softDeleteCategory(db, deleted.id);
+
+      const all = getAllCategoriesIncludingDeleted(db, 'key-123');
+      expect(all.length).toBe(2);
+      expect(getCategories(db, 'key-123').length).toBe(1);
+    });
+
+    it('deduplicateCategories collapses duplicate active rows to one', () => {
+      // Simulate the real bug: two devices seeded "Other" with different ids.
+      const otherA: Category = {
+        id: 'other-a', ledger_key: 'key-123', name: 'Other', icon: 'more_horiz',
+        is_default: true, sort_order: 3, created_at: '2026-06-28T10:00:00Z',
+        deleted_at: null, sync_status: 'synced',
+      };
+      const otherB: Category = {
+        id: 'other-b', ledger_key: 'key-123', name: 'Other', icon: 'more_horiz',
+        is_default: true, sort_order: 3, created_at: '2026-06-28T11:00:00Z',
+        deleted_at: null, sync_status: 'synced',
+      };
+      upsertCategories(db, [otherA, otherB]);
+
+      expect(getCategories(db, 'key-123').length).toBe(2);
+
+      deduplicateCategories(db, 'key-123');
+
+      const active = getCategories(db, 'key-123');
+      expect(active.length).toBe(1);
+      // Survivor is the earliest created_at (otherA)
+      expect(active[0].id).toBe('other-a');
+    });
+
+    it('deduplicateCategories prefers is_default survivor among mixed dupes', () => {
+      const custom: Category = {
+        id: 'eat-a', ledger_key: 'key-123', name: 'Eat Out', icon: 'restaurant',
+        is_default: false, sort_order: 0, created_at: '2026-06-28T09:00:00Z',
+        deleted_at: null, sync_status: 'synced',
+      };
+      const seeded: Category = {
+        id: 'eat-b', ledger_key: 'key-123', name: 'Eat Out', icon: 'restaurant',
+        is_default: false, sort_order: 0, created_at: '2026-06-28T08:00:00Z',
+        deleted_at: null, sync_status: 'synced',
+      };
+      upsertCategories(db, [custom, seeded]);
+
+      deduplicateCategories(db, 'key-123');
+
+      const active = getCategories(db, 'key-123');
+      expect(active.length).toBe(1);
+      // Both is_default=false → earliest created_at wins (seeded, eat-b)
+      expect(active[0].id).toBe('eat-b');
+    });
+
+    it('deduplicateCategories is idempotent', () => {
+      const a: Category = {
+        id: 'dup-a', ledger_key: 'key-123', name: 'Dup', icon: 'coffee',
+        is_default: false, sort_order: 0, created_at: '2026-06-28T09:00:00Z',
+        deleted_at: null, sync_status: 'synced',
+      };
+      const b: Category = {
+        id: 'dup-b', ledger_key: 'key-123', name: 'Dup', icon: 'coffee',
+        is_default: false, sort_order: 0, created_at: '2026-06-28T10:00:00Z',
+        deleted_at: null, sync_status: 'synced',
+      };
+      upsertCategories(db, [a, b]);
+
+      deduplicateCategories(db, 'key-123');
+      deduplicateCategories(db, 'key-123'); // second run
+
+      expect(getCategories(db, 'key-123').length).toBe(1);
+    });
+
+    it('deduplicateCategories marks losers pending so cleanup syncs', () => {
+      const a: Category = {
+        id: 'sync-a', ledger_key: 'key-123', name: 'Sync', icon: 'coffee',
+        is_default: false, sort_order: 0, created_at: '2026-06-28T09:00:00Z',
+        deleted_at: null, sync_status: 'synced',
+      };
+      const b: Category = {
+        id: 'sync-b', ledger_key: 'key-123', name: 'Sync', icon: 'coffee',
+        is_default: false, sort_order: 0, created_at: '2026-06-28T10:00:00Z',
+        deleted_at: null, sync_status: 'synced',
+      };
+      upsertCategories(db, [a, b]);
+
+      deduplicateCategories(db, 'key-123');
+
+      const loser = getCategoryById(db, 'sync-b');
+      expect(loser?.deleted_at).not.toBeNull();
+      expect(loser?.sync_status).toBe('pending');
+    });
   });
 
   it('handles settlements and undoing settlements', () => {

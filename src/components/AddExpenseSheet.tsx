@@ -7,9 +7,8 @@ import {
   Pressable,
   Alert,
   TextInput,
-  Animated,
-  Dimensions,
 } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Crypto from 'expo-crypto';
@@ -22,8 +21,7 @@ import { getCategories } from '@/db/queries';
 import { Colors } from '@/constants/colors';
 import { NeoButton, NeoToggle, NeoInput, NeoPill } from '@/components/neo';
 import { NeoErrorBanner } from '@/components/NeoErrorBanner';
-
-const SCREEN_HEIGHT = Dimensions.get('window').height;
+import { useSlideUpSheet } from '@/components/neo/use-slide-up-sheet';
 
 export default function AddExpenseSheet() {
   const db = useSQLiteContext();
@@ -43,7 +41,7 @@ export default function AddExpenseSheet() {
   const [splitIndex, setSplitIndex] = useState<0 | 1>(0); // 0 = HALF, 1 = FULL
   const [payerIndex, setPayerIndex] = useState<0 | 1>(0); // 0 = YOU, 1 = PARTNER
   const [error, setError] = useState('');
-  const [slideAnim] = useState(() => new Animated.Value(SCREEN_HEIGHT));
+  const { animatedStyle, close } = useSlideUpSheet(() => setAddSheetOpen(false));
 
   // Hydrate categories from DB on mount (default selection is seeded from the
   // eagerly-loaded store above, so no React setState is needed here)
@@ -53,27 +51,6 @@ export default function AddExpenseSheet() {
       setCategories(dbCats);
     }
   }, [db, currentLedger, setCategories]);
-
-  // Slide-up animation on mount
-  useEffect(() => {
-    Animated.spring(slideAnim, {
-      toValue: 0,
-      useNativeDriver: true,
-      tension: 80,
-      friction: 12,
-    }).start();
-  }, [slideAnim]);
-
-  const close = () => {
-    // Slide down before closing
-    Animated.timing(slideAnim, {
-      toValue: SCREEN_HEIGHT,
-      duration: 150,
-      useNativeDriver: true,
-    }).start(() => {
-      setAddSheetOpen(false);
-    });
-  };
 
   const handleLogExpense = async () => {
     const parsedAmount = parseFloat(amount.replace(/[^0-9.]/g, ''));
@@ -134,7 +111,7 @@ export default function AddExpenseSheet() {
       <Animated.View
         style={[
           styles.sheet,
-          { transform: [{ translateY: slideAnim }] },
+          animatedStyle,
         ]}
       >
         <View style={styles.dragHandle} />

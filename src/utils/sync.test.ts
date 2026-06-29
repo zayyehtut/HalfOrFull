@@ -33,6 +33,7 @@ jest.mock('../db/queries', () => ({
   getUnsettledLogs: jest.fn().mockReturnValue([]),
   getCategories: jest.fn().mockReturnValue([]),
   getLedgerState: jest.fn().mockReturnValue(null),
+  deduplicateCategories: jest.fn(),
 }));
 
 // Mock Supabase helper

@@ -1,7 +1,10 @@
 import React from 'react';
 import { View, Text, Pressable, StyleSheet, ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Colors } from '../../constants/colors';
+import { useNeoPress } from './use-neo-press';
+import { neoBorder, neoShadowStyle } from './neoStyles';
 
 type Variant = 'success' | 'error' | 'warning' | 'neutral';
 
@@ -26,6 +29,8 @@ export function NeoPill({
   onPress,
   style,
 }: NeoPillProps) {
+  const { animatedStyle, onPressIn, onPressOut } = useNeoPress();
+
   let bg: string = Colors.surfaceContainer;
   let textCol: string = Colors.onBackground;
 
@@ -48,7 +53,7 @@ export function NeoPill({
   const rotationStyle = rotate ? { transform: [{ rotate: `${rotate}deg` }] } : {};
 
   const content = (
-    <View style={[styles.pill, { backgroundColor: bg }]}>
+    <Animated.View style={[neoBorder, styles.pill, { backgroundColor: bg }, animatedStyle]}>
       {icon && (
         <MaterialIcons
           name={icon}
@@ -60,17 +65,20 @@ export function NeoPill({
       <Text style={[styles.text, { color: textCol }]}>
         {label.toUpperCase()}
       </Text>
-    </View>
+    </Animated.View>
   );
 
   return (
     <View style={[styles.container, rotationStyle, style]}>
-      {/* Hard Shadow */}
-      <View style={styles.shadow} />
+      <View style={[neoShadowStyle(4), styles.shadowRadius]} />
 
-      {/* Pill Content */}
       {selectable ? (
-        <Pressable onPress={onPress} style={styles.pressable}>
+        <Pressable
+          onPress={onPress}
+          onPressIn={onPressIn}
+          onPressOut={onPressOut}
+          style={styles.pressable}
+        >
           {content}
         </Pressable>
       ) : (
@@ -87,18 +95,10 @@ const styles = StyleSheet.create({
     marginBottom: 4,
     alignSelf: 'flex-start',
   },
-  shadow: {
-    position: 'absolute',
-    top: 4,
-    left: 4,
-    right: -4,
-    bottom: -4,
-    backgroundColor: Colors.shadow,
+  shadowRadius: {
     borderRadius: 9999,
   },
   pill: {
-    borderWidth: 3,
-    borderColor: Colors.border,
     borderRadius: 9999,
     paddingVertical: 4,
     paddingHorizontal: 12,

@@ -52,8 +52,8 @@ export default function OnboardingScreen() {
       // 1. Write to SQLite
       insertLedger(db, newLedger);
 
-      // 2. Seed Default Categories
-      seedDefaultCategories(db, ledgerKey);
+      // 2. Seed Default Categories (deterministic IDs so both devices agree)
+      await seedDefaultCategories(db, ledgerKey);
 
       // 3. Save to Secure Store
       await setLedgerKey(ledgerKey);
@@ -95,8 +95,8 @@ export default function OnboardingScreen() {
       // 1. Write to SQLite
       insertLedger(db, newLedger);
 
-      // 2. Seed Default Categories
-      seedDefaultCategories(db, cleanKey);
+      // 2. Seed Default Categories (deterministic IDs so both devices agree)
+      await seedDefaultCategories(db, cleanKey);
 
       // 3. Save to Secure Store
       await setLedgerKey(cleanKey);

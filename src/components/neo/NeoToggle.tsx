@@ -4,6 +4,7 @@ import Animated from 'react-native-reanimated';
 import * as Haptics from 'expo-haptics';
 import { Colors } from '../../constants/colors';
 import { useNeoPress } from './use-neo-press';
+import { neoBorder, neoShadowStyle } from './neoStyles';
 
 interface NeoToggleProps {
   options: [string, string];
@@ -22,12 +23,11 @@ export function NeoToggle({
 
   return (
     <View style={[styles.container, style]}>
-      {/* Hard Shadow */}
-      <View style={styles.shadow} />
+      <View style={neoShadowStyle()} />
 
-      {/* Toggle Border Box */}
       <Animated.View
         style={[
+          neoBorder,
           styles.borderBox,
           animatedStyle,
         ]}
@@ -88,18 +88,8 @@ const styles = StyleSheet.create({
     marginBottom: 6,
     alignSelf: 'stretch',
   },
-  shadow: {
-    position: 'absolute',
-    top: 6,
-    left: 6,
-    right: -6,
-    bottom: -6,
-    backgroundColor: Colors.shadow,
-  },
   borderBox: {
     flexDirection: 'row',
-    borderWidth: 3,
-    borderColor: Colors.border,
     height: 52,
   },
   option: {

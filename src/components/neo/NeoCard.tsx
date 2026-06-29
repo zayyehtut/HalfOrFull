@@ -3,6 +3,7 @@ import { Pressable, View, StyleSheet, ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { Colors } from '../../constants/colors';
 import { useNeoPress } from './use-neo-press';
+import { neoBorder, neoShadowStyle } from './neoStyles';
 
 type Variant = 'default' | 'subtle' | 'danger';
 
@@ -69,6 +70,7 @@ export function NeoCard({
   const cardContent = (
     <Animated.View
       style={[
+        neoBorder,
         styles.card,
         { backgroundColor: variantBg },
         animatedStyle,
@@ -94,8 +96,7 @@ export function NeoCard({
 
   return (
     <View style={[styles.container, layoutStyle]}>
-      {/* Hard Shadow */}
-      <View style={styles.shadow} />
+      <View style={neoShadowStyle()} />
       {cardContent}
     </View>
   );
@@ -107,17 +108,7 @@ const styles = StyleSheet.create({
     marginRight: 6,
     marginBottom: 6,
   },
-  shadow: {
-    position: 'absolute',
-    top: 6,
-    left: 6,
-    right: -6,
-    bottom: -6,
-    backgroundColor: Colors.shadow,
-  },
   card: {
-    borderWidth: 3,
-    borderColor: Colors.border,
     backgroundColor: Colors.surface,
   },
   header: {

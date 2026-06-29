@@ -4,6 +4,7 @@ import Animated from 'react-native-reanimated';
 import { MaterialIcons } from '@expo/vector-icons';
 import { Colors } from '../../constants/colors';
 import { useNeoPress } from './use-neo-press';
+import { neoBorder, neoShadowStyle } from './neoStyles';
 
 interface NeoIconButtonProps {
   iconName: React.ComponentProps<typeof MaterialIcons>['name'];
@@ -39,13 +40,11 @@ export function NeoIconButton({
 
   return (
     <View style={[styles.container, style]}>
-      {/* Hard Shadow */}
-      <View style={[styles.shadow, disabled && styles.disabledShadow]} />
+      <View style={[neoShadowStyle(), disabled && styles.disabledShadow]} />
 
-      {/* Button Content */}
       <Animated.View
         style={[
-          styles.button,
+          neoBorder,
           {
             backgroundColor: bg,
           },
@@ -73,20 +72,8 @@ const styles = StyleSheet.create({
     marginBottom: 6,
     alignSelf: 'flex-start',
   },
-  shadow: {
-    position: 'absolute',
-    top: 6,
-    left: 6,
-    right: -6,
-    bottom: -6,
-    backgroundColor: Colors.shadow,
-  },
   disabledShadow: {
     backgroundColor: Colors.outlineVariant,
-  },
-  button: {
-    borderWidth: 3,
-    borderColor: Colors.border,
   },
   pressable: {
     padding: 8,

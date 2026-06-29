@@ -11,8 +11,8 @@ jest.mock('../db/database', () => ({
   getDatabase: () => mockGetDatabase(),
 }));
 
-jest.mock('../db/queries', () => ({
-  DbError: class DbError extends Error {
+jest.mock('../db/queries', () => {
+  class DbError extends Error {
     type: string;
     cause?: unknown;
     constructor(type: string, message: string, cause?: unknown) {
@@ -21,10 +21,18 @@ jest.mock('../db/queries', () => ({
       this.type = type;
       this.cause = cause;
     }
-  },
-  insertCategory: (...args: unknown[]) => mockInsertCategory(...args),
-  softDeleteCategory: (...args: unknown[]) => mockSoftDeleteCategory(...args),
-}));
+  }
+  return {
+    DbError,
+    toDbError: (error: unknown): DbError => {
+      if (error instanceof DbError) return error;
+      const message = error instanceof Error ? error.message : 'An unexpected error occurred';
+      return new DbError('database', message, error);
+    },
+    insertCategory: (...args: unknown[]) => mockInsertCategory(...args),
+    softDeleteCategory: (...args: unknown[]) => mockSoftDeleteCategory(...args),
+  };
+});
 
 describe('categoryStore', () => {
   beforeEach(() => {

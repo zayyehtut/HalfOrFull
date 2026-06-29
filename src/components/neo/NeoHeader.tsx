@@ -3,6 +3,7 @@ import { View, Text, StyleSheet } from 'react-native';
 import { Colors } from '../../constants/colors';
 import { NeoIconButton } from './NeoIconButton';
 import { NeoIdBadge } from './NeoIdBadge';
+import { neoBorder, neoShadowStyle } from './neoStyles';
 
 interface NeoHeaderProps {
   title: string;
@@ -28,8 +29,8 @@ export function NeoHeader({
 
   return (
     <View style={styles.headerOuter}>
-      <View style={styles.headerShadow} />
-      <View style={styles.header}>
+      <View style={neoShadowStyle()} />
+      <View style={[neoBorder, styles.header]}>
         {backAction && (
           <NeoIconButton
             iconName="arrow-back"
@@ -53,14 +54,6 @@ const styles = StyleSheet.create({
     marginBottom: 6,
     zIndex: 10,
   },
-  headerShadow: {
-    position: 'absolute',
-    top: 6,
-    left: 6,
-    right: -6,
-    bottom: -6,
-    backgroundColor: Colors.shadow,
-  },
   header: {
     flexDirection: 'row',
     justifyContent: 'space-between',
@@ -68,8 +61,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 20,
     paddingVertical: 8,
     backgroundColor: Colors.background,
-    borderWidth: 3,
-    borderColor: Colors.border,
   },
   backBtn: {
     marginRight: 0,

@@ -12,17 +12,17 @@ import { useSyncStore } from '@/stores/syncStore';
 import { Colors } from '@/constants/colors';
 import { NeoButton, NeoCard, NeoDialog, NeoHeader, NeoIconButton, NeoPill } from '@/components/neo';
 import { NeoErrorBanner } from '@/components/NeoErrorBanner';
+import { neoShadowStyle, neoBorder } from '@/components/neo/neoStyles';
 
 export default function SettleScreen() {
   const insets = useSafeAreaInsets();
-  const { currentLedger, netBalance, ledgerState, settleAll, undoSettle, requestSettle, cancelSettleRequest } = useLedgerStore();
+  const { currentLedger, netBalance, ledgerState, settleAll, undoSettle, requestSettle, cancelSettleRequest, error, clearError } = useLedgerStore();
   const { pendingCount } = useSyncStore();
 
   const [showUndo, setShowUndo] = useState(false);
   const [countdown, setCountdown] = useState(5);
   const [lastSettlementId, setLastSettlementId] = useState<string | null>(null);
   const [confirmDialogOpen, setConfirmDialogOpen] = useState(false);
-  const [error, setError] = useState('');
 
   const countdownTimer = useRef<ReturnType<typeof setInterval> | null>(null);
   const progressAnim = useSharedValue(1);
@@ -68,9 +68,8 @@ export default function SettleScreen() {
         });
       }, 1000);
 
-    } catch (error) {
-      console.error(error);
-      setError('FAILED TO COMPLETE SETTLEMENT');
+    } catch (err) {
+      console.error(err);
     }
   };
 
@@ -92,9 +91,8 @@ export default function SettleScreen() {
       // Reset state
       setShowUndo(false);
       setLastSettlementId(null);
-    } catch (error) {
-      console.error(error);
-      setError('FAILED TO UNDO SETTLEMENT');
+    } catch (err) {
+      console.error(err);
     }
   };
 
@@ -104,9 +102,8 @@ export default function SettleScreen() {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
       await requestSettle(currentLedger.role);
-    } catch (error) {
-      console.error(error);
-      setError('FAILED TO REQUEST SETTLE');
+    } catch (err) {
+      console.error(err);
     }
   };
 
@@ -116,9 +113,8 @@ export default function SettleScreen() {
     try {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       await cancelSettleRequest(currentLedger.ledger_key);
-    } catch (error) {
-      console.error(error);
-      setError('FAILED TO CANCEL SETTLE REQUEST');
+    } catch (err) {
+      console.error(err);
     }
   };
 
@@ -146,8 +142,8 @@ export default function SettleScreen() {
       {/* Main Content Area */}
       <View style={[styles.content, { paddingBottom: insets.bottom + 96 }]}>
         <NeoErrorBanner
-          message={error}
-          onDismiss={() => setError('')}
+          message={error?.message ?? ''}
+          onDismiss={clearError}
           style={{ marginBottom: 16 }}
         />
 
@@ -157,8 +153,8 @@ export default function SettleScreen() {
             onPress={() => router.push('/sync-history')}
             style={styles.syncPillContainer}
           >
-            <View style={styles.syncPillShadow} />
-            <View style={[styles.syncPill, pendingCount > 0 && { backgroundColor: Colors.primaryContainer }]}>
+            <View style={neoShadowStyle()} />
+            <View style={[neoBorder, styles.syncPill, pendingCount > 0 && { backgroundColor: Colors.primaryContainer }]}>
               <MaterialIcons name="sync" size={18} color={Colors.onBackground} />
               <Text style={styles.syncPillText}>
                 {pendingCount > 0 ? `SYNCING (${pendingCount})` : 'SYNCED'}
@@ -229,10 +225,10 @@ export default function SettleScreen() {
       {/* Floating Undo Pill */}
       {showUndo && (
         <View style={[styles.undoOuter, { bottom: undoBottom }]}>
-          <View style={styles.undoShadow} />
+          <View style={neoShadowStyle()} />
           <Pressable
             onPress={handleUndo}
-            style={styles.undoPill}
+            style={[neoBorder, styles.undoPill]}
           >
             <Animated.View
               style={[
@@ -296,21 +292,11 @@ const styles = StyleSheet.create({
     marginRight: 4,
     marginBottom: 16,
   },
-  syncPillShadow: {
-    position: 'absolute',
-    top: 6,
-    left: 6,
-    right: -6,
-    bottom: -6,
-    backgroundColor: Colors.shadow,
-  },
   syncPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     backgroundColor: Colors.surfaceContainer,
-    borderWidth: 3,
-    borderColor: Colors.border,
     paddingHorizontal: 16,
     paddingVertical: 8,
   },
@@ -366,20 +352,10 @@ const styles = StyleSheet.create({
     right: 20,
     height: 56,
   },
-  undoShadow: {
-    position: 'absolute',
-    top: 6,
-    left: 6,
-    right: -6,
-    bottom: -6,
-    backgroundColor: Colors.shadow,
-  },
   undoPill: {
     width: '100%',
     height: '100%',
     backgroundColor: Colors.primaryContainer,
-    borderWidth: 3,
-    borderColor: Colors.border,
     justifyContent: 'center',
     alignItems: 'center',
     overflow: 'hidden',

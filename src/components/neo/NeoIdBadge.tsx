@@ -1,7 +1,10 @@
 import React from 'react';
-import { Text, StyleSheet, Pressable } from 'react-native';
+import { View, Text, Pressable, StyleSheet } from 'react-native';
+import Animated from 'react-native-reanimated';
 import { Colors } from '../../constants/colors';
 import { useUIStore } from '../../stores/uiStore';
+import { useNeoPress } from './use-neo-press';
+import { neoBorder, neoShadowStyle } from './neoStyles';
 
 interface NeoIdBadgeProps {
   shortCode?: string | null;
@@ -10,35 +13,42 @@ interface NeoIdBadgeProps {
 export function NeoIdBadge({ shortCode }: NeoIdBadgeProps) {
   const code = shortCode || 'NO KEY';
   const setKeyShareOpen = useUIStore((s) => s.setKeyShareOpen);
+  const { animatedStyle, onPressIn, onPressOut } = useNeoPress();
 
   return (
-    <Pressable
-      onPress={() => setKeyShareOpen(true)}
-      accessibilityRole="button"
-      accessibilityLabel="Share ledger key"
-      accessibilityHint="Opens the key sharing panel"
-      style={({ pressed }) => [
-        styles.idDisplay,
-        pressed && { opacity: 0.7 },
-      ]}
-    >
-      <Text style={styles.idText}>ID: {code}</Text>
-    </Pressable>
+    <View style={styles.container}>
+      <View style={neoShadowStyle()} />
+      <Animated.View style={[neoBorder, styles.idDisplay, animatedStyle]}>
+        <Pressable
+          onPress={() => setKeyShareOpen(true)}
+          onPressIn={onPressIn}
+          onPressOut={onPressOut}
+          accessibilityRole="button"
+          accessibilityLabel="Share ledger key"
+          accessibilityHint="Opens the key sharing panel"
+          style={styles.pressable}
+        >
+          <Text style={styles.idText}>ID: {code}</Text>
+        </Pressable>
+      </Animated.View>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
+  container: {
+    position: 'relative',
+    marginRight: 6,
+    marginBottom: 6,
+  },
   idDisplay: {
-    borderWidth: 3,
-    borderColor: Colors.border,
     paddingHorizontal: 12,
     paddingVertical: 4,
     backgroundColor: Colors.surfaceContainerHighest,
-    shadowColor: Colors.shadow,
-    shadowOffset: { width: 2, height: 2 },
-    shadowOpacity: 1,
-    shadowRadius: 0,
-    elevation: 2,
+  },
+  pressable: {
+    width: '100%',
+    height: '100%',
   },
   idText: {
     fontFamily: 'Hanken-Grotesk-Bold',

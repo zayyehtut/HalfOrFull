@@ -3,6 +3,7 @@ import { View, Text, Pressable, StyleSheet, ViewStyle } from 'react-native';
 import { MaterialIcons } from '@expo/vector-icons';
 
 import { Colors } from '@/constants/colors';
+import { neoShadowStyle, neoBorder } from '@/components/neo/neoStyles';
 
 interface NeoErrorBannerProps {
   message: string;
@@ -17,8 +18,8 @@ export function NeoErrorBanner({ message, onDismiss, style }: NeoErrorBannerProp
 
   return (
     <View style={[styles.container, style]}>
-      <View style={styles.shadow} />
-      <View style={styles.card}>
+      <View style={neoShadowStyle()} />
+      <View style={[neoBorder, styles.card]}>
         <MaterialIcons
           name="error-outline"
           size={20}
@@ -42,20 +43,10 @@ const styles = StyleSheet.create({
     marginRight: 6,
     marginBottom: 6,
   },
-  shadow: {
-    position: 'absolute',
-    top: 6,
-    left: 6,
-    right: -6,
-    bottom: -6,
-    backgroundColor: Colors.shadow,
-  },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: Colors.errorContainer,
-    borderWidth: 3,
-    borderColor: Colors.border,
     padding: 12,
   },
   icon: {

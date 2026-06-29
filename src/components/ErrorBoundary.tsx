@@ -4,10 +4,8 @@ import { router } from 'expo-router';
 
 import { NeoButton } from './neo';
 import { Colors } from '../constants/colors';
-import { useLedgerStore } from '../stores/ledgerStore';
-import { useCategoryStore } from '../stores/categoryStore';
-import { useSyncStore } from '../stores/syncStore';
-import { useUIStore } from '../stores/uiStore';
+import { neoShadowStyle, neoBorder } from '@/components/neo/neoStyles';
+import { resetAllStores } from '@/utils/resetAllStores';
 
 interface ErrorBoundaryProps {
   children: ReactNode;
@@ -33,11 +31,7 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
   }
 
   handleReload = (): void => {
-    useLedgerStore.getState().reset();
-    useCategoryStore.getState().reset();
-    useSyncStore.getState().reset();
-    useUIStore.getState().setAddSheetOpen(false);
-    useUIStore.getState().setKeyShareOpen(false);
+    resetAllStores();
     router.replace('/onboarding');
   };
 
@@ -48,8 +42,8 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
 
     return (
       <View style={styles.container}>
-        <View style={styles.shadow} />
-        <View style={styles.card}>
+        <View style={neoShadowStyle()} />
+        <View style={[neoBorder, styles.card]}>
           <Text style={styles.headline}>SOMETHING WENT WRONG</Text>
           <Text style={styles.body}>
             The app crashed unexpectedly. Press reload to restart from the onboarding screen.
@@ -69,20 +63,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     padding: 24,
   },
-  shadow: {
-    position: 'absolute',
-    top: 6,
-    left: 6,
-    right: -6,
-    bottom: -6,
-    backgroundColor: Colors.shadow,
-  },
   card: {
     width: '100%',
     maxWidth: 360,
     backgroundColor: Colors.surface,
-    borderWidth: 3,
-    borderColor: Colors.border,
     padding: 24,
     alignItems: 'center',
   },
