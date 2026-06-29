@@ -8,6 +8,8 @@ on:
         required: true
         default: '1.0.0'
   push:
+    branches:
+      - main
     tags:
       - 'v*'
 
@@ -41,6 +43,34 @@ jobs:
           eas-version: latest
           token: ${{ secrets.EXPO_TOKEN }}
 
+      - name: Determine release context
+        id: context
+        run: |
+          if [[ "${{ github.ref }}" == refs/tags/v* ]]; then
+            # Versioned tag release (e.g. v1.0.0)
+            VERSION="${GITHUB_REF_NAME#v}"
+            TAG="${GITHUB_REF_NAME}"
+            NAME="Half or Full v${VERSION}"
+            PRERELEASE=false
+          elif [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            # Manual dispatch
+            VERSION="${{ github.event.inputs.version }}"
+            TAG="v${VERSION}"
+            NAME="Half or Full v${VERSION}"
+            PRERELEASE=false
+          else
+            # Push to main — rolling "Latest Build"
+            SHORT_SHA=$(echo "${{ github.sha }}" | cut -c1-7)
+            VERSION="dev-${SHORT_SHA}"
+            TAG="latest"
+            NAME="Latest Build (${SHORT_SHA})"
+            PRERELEASE=true
+          fi
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "name=${NAME}" >> "$GITHUB_OUTPUT"
+          echo "prerelease=${PRERELEASE}" >> "$GITHUB_OUTPUT"
+
       - name: Build Android APK
         id: build
         run: |
@@ -70,10 +100,21 @@ jobs:
           curl -L --fail -o half-or-full.apk "${{ steps.artifact.outputs.apk_url }}"
           ls -lh half-or-full.apk
 
+      - name: Clean up previous rolling release
+        if: steps.context.outputs.tag == 'latest'
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v${{ github.event.inputs.version || github.ref_name }}
-          name: Half or Full v${{ github.event.inputs.version || github.ref_name }}
+          tag_name: ${{ steps.context.outputs.tag }}
+          name: ${{ steps.context.outputs.name }}
           files: half-or-full.apk
+          prerelease: ${{ steps.context.outputs.prerelease }}
           generate_release_notes: true
+          body: |
+            **Version:** ${{ steps.context.outputs.version }}
+            **Commit:** ${{ github.sha }}
