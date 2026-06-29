@@ -177,6 +177,23 @@ export function getUnsettledLogs(
 }
 
 /**
+ * Fetch all non-deleted logs for a ledger (settled + unsettled), newest first.
+ *
+ * Used by the History screen to show the complete transaction log.
+ */
+export function getAllLogs(
+  db: SQLiteDatabase,
+  ledgerKey: string,
+): Log[] {
+  return safeDbCall(() =>
+    db.getAllSync<Log>(
+      `SELECT * FROM logs WHERE ledger_key = ? AND deleted_at IS NULL ORDER BY created_at DESC`,
+      [ledgerKey]
+    )
+  );
+}
+
+/**
  * Soft-delete a log by setting its `deleted_at` timestamp.
  */
 export function softDeleteLog(
@@ -362,6 +379,23 @@ export function softDeleteSettlement(
       [new Date().toISOString(), settlementId]
     );
   });
+}
+
+/**
+ * Fetch all non-deleted settlements for a ledger, newest first.
+ *
+ * Used by the History screen to summarise past settlements.
+ */
+export function getSettlements(
+  db: SQLiteDatabase,
+  ledgerKey: string,
+): Settlement[] {
+  return safeDbCall(() =>
+    db.getAllSync<Settlement>(
+      `SELECT * FROM settlements WHERE ledger_key = ? AND deleted_at IS NULL ORDER BY settled_at DESC`,
+      [ledgerKey]
+    )
+  );
 }
 
 /**

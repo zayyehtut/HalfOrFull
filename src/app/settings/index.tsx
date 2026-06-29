@@ -115,6 +115,11 @@ export default function SettingsScreen() {
             title="Manage Categories"
             onPress={() => router.push('/settings/categories')}
           />
+          <OptionCard
+            icon="history"
+            title="Expense History"
+            onPress={() => router.push('/settings/history')}
+          />
 
         </View>
 

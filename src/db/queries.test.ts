@@ -4,6 +4,8 @@ import {
   getLedger,
   insertLog,
   getUnsettledLogs,
+  getAllLogs,
+  getSettlements,
   softDeleteLog,
   insertCategory,
   getCategories,
@@ -281,6 +283,56 @@ describe('SQLite Database Queries', () => {
     const unsettledAfterUndo = getUnsettledLogs(db, 'key-123');
     expect(unsettledAfterUndo.length).toBe(1);
     expect(unsettledAfterUndo[0].status).toBe('unsettled');
+  });
+
+  it('getAllLogs returns settled and unsettled logs, newest first', () => {
+    insertLog(db, {
+      id: 'log-a',
+      ledger_key: 'key-123',
+      amount: 10,
+      category_id: 'cat-1',
+      paid_by: 'owner',
+      split_type: 'half',
+      status: 'unsettled',
+    });
+    insertLog(db, {
+      id: 'log-b',
+      ledger_key: 'key-123',
+      amount: 20,
+      category_id: 'cat-1',
+      paid_by: 'member',
+      split_type: 'full',
+      status: 'unsettled',
+    });
+
+    settleAllLogs(db, 'key-123', 'owner');
+
+    insertLog(db, {
+      id: 'log-c',
+      ledger_key: 'key-123',
+      amount: 30,
+      category_id: 'cat-1',
+      paid_by: 'owner',
+      split_type: 'half',
+      status: 'unsettled',
+    });
+
+    const all = getAllLogs(db, 'key-123');
+    expect(all.length).toBe(3);
+    // Newest first: log-c was inserted last
+    expect(all[0].id).toBe('log-c');
+    // log-a and log-b are settled
+    const settled = all.filter((l) => l.status === 'settled');
+    expect(settled.length).toBe(2);
+  });
+
+  it('getSettlements returns non-deleted settlements newest first', () => {
+    settleAllLogs(db, 'key-123', 'owner');
+    settleAllLogs(db, 'key-123', 'owner');
+
+    const settled = getSettlements(db, 'key-123');
+    expect(settled.length).toBe(2);
+    expect(settled[0].settled_at >= settled[1].settled_at).toBe(true);
   });
 
   it('fetches pending sync records', () => {

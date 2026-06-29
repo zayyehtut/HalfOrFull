@@ -134,8 +134,7 @@ function AppContent() {
         <Stack.Screen name="onboarding" />
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="sync-history" />
-        <Stack.Screen name="settings" />
-      </Stack>
+        <Stack.Screen name="settings" />      </Stack>
       {keyShareOpen && <KeyShareSheet />}
     </>
   );
