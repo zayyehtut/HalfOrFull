@@ -99,7 +99,7 @@ src/
 2. **Append-only logs.** Expense logs are NEVER updated. To correct a mistake, soft-delete and re-create.
 3. **Soft delete.** Set `deleted_at` timestamp. Never hard-delete rows. Always filter `WHERE deleted_at IS NULL` in queries — except `getCategoryById` and `getAllCategoriesIncludingDeleted`, which intentionally include soft-deleted rows so existing bills keep their original category label.
 4. **sync_status column** on all synced tables: `'pending'` | `'synced'` | `'failed'`. Default: `'pending'`.
-5. **ledger_key column** on all tables except `ledgers` itself. This enables (a) RLS isolation today and (b) future multi-ledger support if/when needed. Keep it.
+5. **ledger_key column** on all tables — on `ledgers` it stores the key itself; on other tables it enables (a) RLS isolation today and (b) future multi-ledger support if/when needed. Keep it.
 6. **is_default for protected categories.** Use the `is_default` flag to mark protected categories. Never check category names for protection logic.
 7. **Deterministic default category IDs.** `seedDefaultCategories` derives IDs from `SHA-256(ledgerKey::name)` so both devices generate identical IDs. This prevents sync duplication. Custom (user-created) categories use random UUIDs — they're created on one device and replicated to the other, so no duplication risk.
 8. **`deduplicateCategories`** runs on every `syncAll` and app launch to self-heal any duplicate categories from pre-deterministic seeding. Losers are soft-deleted and marked `sync_status = 'pending'` so cleanup propagates to Supabase.
@@ -143,3 +143,15 @@ src/
 2. One logical change per commit.
 3. Branch naming: `feat/milestone-N-description` (e.g. `feat/milestone-2-onboarding`).
 4. **Pre-commit hook** (Husky + lint-staged) runs `eslint --fix` + `jest --findRelatedTests` on staged files. `tsc --noEmit` runs via the `typecheck` script. A commit that breaks typecheck or lint cannot be made.
+
+## Codebase Health Checks
+
+After major changes (refactors, doc rewrites, milestone completions, cleanups) or when the user asks to verify the codebase is healthy, use the **`codebase-health-check`** skill. It runs a full audit in five parallelised phases:
+
+1. **Tooling** — `npm test`, `npm run lint`, `npm run typecheck` (pass/fail with exact numbers).
+2. **Git state** — commit count, uncommitted files, tracked-file sanity.
+3. **Secret safety** — `.env` gitignored, no secret values in tracked files.
+4. **Stale debt** — template leftovers, dead components (zero imports), unused dependencies.
+5. **Documentation drift** — every concrete claim in this `AGENTS.md` is verified against the actual code and marked MATCH / DRIFT / UNVERIFIABLE.
+
+The drift check is the most valuable part — if this file says "4 Zustand stores" and the code has 3 or 5, that's a finding. Either fix the code or fix this doc so they agree.
