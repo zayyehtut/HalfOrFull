@@ -41,7 +41,7 @@ src/
 │   │   ├── use-neo-press.ts    # Reanimated press-transform hook
 │   │   ├── use-slide-up-sheet.ts # Reanimated bottom-sheet motion hook
 │   │   ├── NeoCard, NeoButton, NeoPill, NeoInput, NeoToggle, NeoIconButton,
-│   │   │   NeoIdBadge, NeoHeader, NeoDialog, NeoEmptyState
+│   │   │   NeoIdBadge, NeoHeader, NeoDialog, NeoEmptyState, NeoLogRow
 │   │   └── index.ts        # Barrel exports
 │   ├── AddExpenseSheet.tsx # Bottom sheet (uses useSlideUpSheet)
 │   ├── ErrorBoundary.tsx   # Top-level React ErrorBoundary (uses resetAllStores)
@@ -72,6 +72,8 @@ src/
 │   └── resetAllStores.ts   # Consolidated store reset
 └── constants/
     ├── colors.ts           # Color tokens
+    ├── typography.ts       # Type scale + font family tokens
+    ├── spacing.ts          # Spacing scale + named semantic gaps
     └── icons.ts            # Icon name mappings
 ```
 
@@ -85,7 +87,11 @@ src/
 4. **No border-radius** on cards and buttons. Exception: status pills use `rounded-full`.
 5. **Uppercase** all button labels, headers, tab labels, and navigation text.
 6. **Colors**: Use the M3-extended palette from `constants/colors.ts`. Primary action: `#facc15`. Backgrounds: `#FAF8F5`.
-7. **Fonts**: Headlines = `Archivo Narrow` (bold). Body/Labels = `Hanken Grotesk`.
+7. **Fonts**: Headlines = `Archivo Narrow` (bold). Body/Labels = `Hanken Grotesk`. Import via `fontFamily.heading` / `fontFamily.label` / `fontFamily.body` from `constants/typography.ts` — never repeat the string literals inline.
+8. **Typography scale**: Use named steps from `constants/typography.ts` (`Typography.display`, `.hero`, `.heading`, `.title`, `.stat`, `.body`, `.bodySmall`, `.label`, `.caption`, `.captionBold`). Spread a step into a `TextStyle` and add only `color` / alignment / transform overrides. Never hard-code `fontSize`. The scale's floor is 12px — if you need smaller text, that's a signal to use section-level grouping instead of cramming a pill into a row.
+9. **Spacing scale**: Use named steps from `constants/spacing.ts` (`Spacing.xs..x3l`) for padding, margin, and gaps. Prefer named `Gap.*` tokens over raw `Spacing.*` steps when one fits — `Gap.textToCta` (body text → primary CTA), `Gap.betweenCards`, `Gap.screenHorizontal`, `Gap.screenTop`. Never hard-code pixel values for the text→CTA relationship; always use `Gap.textToCta` so the settle-screen button-touches-text bug can't recur.
+10. **Status indicator hierarchy**: Prefer section-level grouping over per-row status pills for binary status (settled/unsettled, pending/failed). A card titled "UNSETTLED LOGS" with unsettled rows inside is the canonical pattern (see `(tabs)/index.tsx`). Per-row pills are reserved for lists where rows of mixed status must appear together in one flat list.
+11. **Log rows**: Use `NeoLogRow` (`src/components/neo/NeoLogRow.tsx`) for expense log rows. Never hand-roll a log row in a screen — the primitive is the single source of truth for icon width, padding, font sizes, and amount tinting. The caller handles the row `key`, the 3px `separator` between rows, and any `Swipeable` wrapper.
 
 ### Component Naming
 
@@ -136,6 +142,7 @@ src/
 4. Every Zustand store action must have a test verifying the state transition.
 5. **Real SQL in tests.** `src/db/testDatabase.ts` provides a sql.js-backed in-memory `SQLiteDatabase`. Use `createTestDatabase()` for query and integration tests. Avoid mocking `../db/queries` — test against real SQL wherever possible.
 6. **`expo-crypto` mock.** Tests that transitively call `Crypto.randomUUID()` or `digestStringAsync` must `jest.mock('expo-crypto', ...)` with a Node `crypto` shim. See `seed.test.ts` for the pattern.
+7. **Async render in component tests.** `@testing-library/react-native` v14 (React 19) made `render` and `fireEvent.*` async. Always `await render(...)` and `await fireEvent.press(...)` — see `NeoLogRow.test.tsx` for the established pattern. The `test-renderer` devDep (not `react-test-renderer`) is required; React 19 split the package.
 
 ## Development Workflow
 

@@ -1,17 +1,33 @@
 import React, { useState, useEffect, useCallback } from 'react';
-import { View, Text, StyleSheet, FlatList, Alert } from 'react-native';
+import { View, Text, StyleSheet, ScrollView, Alert } from 'react-native';
 import { useSQLiteContext } from 'expo-sqlite';
 import { router } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { NeoButton, NeoCard, NeoEmptyState, NeoHeader, NeoPill } from '@/components/neo';
+import { NeoButton, NeoCard, NeoEmptyState, NeoHeader } from '@/components/neo';
 import { NeoErrorBanner } from '@/components/NeoErrorBanner';
 import { useLedgerStore } from '@/stores/ledgerStore';
 import { useSyncStore } from '@/stores/syncStore';
 import { getPendingSyncRecords } from '@/db/queries';
 import { syncAll } from '@/utils/sync';
 import { Colors } from '@/constants/colors';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Typography } from '@/constants/typography';
+import { Spacing, Gap } from '@/constants/spacing';
+import type { SyncStatus, Role } from '@/types';
+
+/** A sync record flattened into a single UI-facing shape for the list. */
+interface SyncRecordItem {
+  id: string;
+  type: 'LOG EXPENSE' | 'NEW CATEGORY' | 'SYSTEM SETTLE';
+  sync_status: SyncStatus;
+  deleted_at?: string | null;
+  // Type-discriminated optional fields (present only on the relevant type):
+  description?: string | null;
+  amount?: number;
+  name?: string;
+  settled_by?: Role;
+}
 
 export default function SyncHistoryScreen() {
   const db = useSQLiteContext();
@@ -19,7 +35,7 @@ export default function SyncHistoryScreen() {
   const { currentLedger } = useLedgerStore();
   const { setPendingCount, setFailedCount, failedCount } = useSyncStore();
 
-  const [syncRecords, setSyncRecords] = useState<any[]>([]);
+  const [syncRecords, setSyncRecords] = useState<SyncRecordItem[]>([]);
   const [syncing, setSyncing] = useState(false);
   const [error, setError] = useState('');
 
@@ -29,18 +45,18 @@ export default function SyncHistoryScreen() {
 
     try {
       const records = getPendingSyncRecords(db, currentLedger.ledger_key);
-      const allRecords = [
-        ...records.logs.map((l) => ({ ...l, type: 'LOG EXPENSE' })),
-        ...records.categories.map((c) => ({ ...c, type: 'NEW CATEGORY' })),
-        ...records.settlements.map((s) => ({ ...s, type: 'SYSTEM SETTLE' })),
+      const allRecords: SyncRecordItem[] = [
+        ...records.logs.map((l) => ({ ...l, type: 'LOG EXPENSE' as const })),
+        ...records.categories.map((c) => ({ ...c, type: 'NEW CATEGORY' as const })),
+        ...records.settlements.map((s) => ({ ...s, type: 'SYSTEM SETTLE' as const })),
       ];
       const pending = allRecords.filter((r) => r.sync_status === 'pending');
       const failed = allRecords.filter((r) => r.sync_status === 'failed');
       setSyncRecords(allRecords);
       setPendingCount(pending.length);
       setFailedCount(failed.length);
-    } catch (error) {
-      console.error(error);
+    } catch (loadError) {
+      console.error(loadError);
     }
   }, [db, currentLedger, setPendingCount, setFailedCount]);
 
@@ -75,39 +91,67 @@ export default function SyncHistoryScreen() {
     }
   };
 
-  const renderItem = ({ item }: { item: any }) => {
-    let title = item.type;
-    let subtitle = '';
+  // Section-level grouping: split records by sync_status so each section's
+  // title carries the status, removing the need for a per-row status pill.
+  const pendingRecords = syncRecords.filter((r) => r.sync_status === 'pending');
+  const failedRecords = syncRecords.filter((r) => r.sync_status === 'failed');
 
+  const buildSubtitle = (item: SyncRecordItem): string => {
     if (item.type === 'LOG EXPENSE') {
-      subtitle = `${item.description || 'No Description'} · $${item.amount.toFixed(2)}`;
-    } else if (item.type === 'NEW CATEGORY') {
-      subtitle = `Category: ${item.name.toUpperCase()}`;
-    } else if (item.type === 'SYSTEM SETTLE') {
-      subtitle = `Settlement by ${item.settled_by.toUpperCase()}`;
+      return `${item.description || 'No Description'} · $${(item.amount ?? 0).toFixed(2)}`;
     }
+    if (item.type === 'NEW CATEGORY') {
+      return `Category: ${(item.name ?? 'Unknown').toUpperCase()}`;
+    }
+    return `Settlement by ${(item.settled_by ?? 'unknown').toUpperCase()}`;
+  };
 
-    const pillVariant = item.sync_status === 'failed' ? 'error' : 'warning';
-    const pillLabel = item.sync_status === 'failed' ? 'FAILED' : 'PENDING';
+  const renderRow = (item: SyncRecordItem, index: number) => {
+    const subtitle = buildSubtitle(item);
+    return (
+      <View key={`${item.id}-${index}`}>
+        {index > 0 && <View style={styles.separator} />}
+        <View style={styles.syncRow}>
+          <MaterialIcons
+            name={item.deleted_at ? 'delete-sweep' : 'cloud-upload'}
+            size={20}
+            color={item.deleted_at ? Colors.error : Colors.primary}
+          />
+          <View style={styles.syncText}>
+            <Text style={styles.syncTitle}>
+              {item.type}{item.deleted_at ? ' (SOFT DELETED)' : ''}
+            </Text>
+            <Text style={styles.syncSubtitle}>{subtitle}</Text>
+          </View>
+        </View>
+      </View>
+    );
+  };
+
+  const renderSection = (
+    title: string,
+    items: SyncRecordItem[],
+    marginBottom: number,
+  ) => {
+    if (items.length === 0) return null;
 
     return (
-      <NeoCard style={styles.syncCard}>
-        <View style={styles.syncRow}>
-          <View style={styles.syncLeft}>
-            <MaterialIcons
-              name={item.deleted_at ? 'delete-sweep' : 'cloud-upload'}
-              size={20}
-              color={item.deleted_at ? Colors.error : Colors.primary}
-            />
-            <View>
-              <Text style={styles.syncTitle}>
-                {title} {item.deleted_at ? '(SOFT DELETED)' : ''}
-              </Text>
-              <Text style={styles.syncSubtitle}>{subtitle}</Text>
-            </View>
+      <NeoCard
+        style={{
+          marginBottom,
+          padding: 0,
+          backgroundColor: Colors.surfaceContainerLowest,
+        }}
+        header={
+          <View style={styles.cardHeaderInner}>
+            <Text style={styles.cardTitle}>{title}</Text>
+            <Text style={styles.cardSubtitle}>
+              {items.length} {items.length === 1 ? 'ITEM' : 'ITEMS'}
+            </Text>
           </View>
-          <NeoPill variant={pillVariant} label={pillLabel} />
-        </View>
+        }
+      >
+        {items.map((item, index) => renderRow(item, index))}
       </NeoCard>
     );
   };
@@ -123,29 +167,35 @@ export default function SyncHistoryScreen() {
       <NeoErrorBanner
         message={error}
         onDismiss={() => setError('')}
-        style={{ marginHorizontal: 20, marginTop: 16 }}
+        style={{ marginHorizontal: Gap.screenHorizontal, marginTop: Gap.screenTop }}
       />
 
-      <FlatList
-        data={syncRecords}
-        renderItem={renderItem}
-        keyExtractor={(item, index) => `${item.id}-${index}`}
-        contentContainerStyle={styles.listContainer}
-        ListEmptyComponent={
+      <ScrollView
+        contentContainerStyle={[
+          styles.scrollContent,
+          { paddingBottom: insets.bottom + 140 },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
+        {syncRecords.length === 0 ? (
           <NeoEmptyState
             icon="cloud-done"
             title="ALL CHANGES SYNCED"
             subtitle="Your device is in sync with the ledger."
           />
-        }
-      />
+        ) : (
+          <>
+            {renderSection('PENDING', pendingRecords, Gap.betweenCards)}
+            {renderSection('FAILED', failedRecords, Spacing.lg)}
+          </>
+        )}
+      </ScrollView>
 
       <NeoCard
         variant="subtle"
         style={{
-          margin: 24,
-          marginTop: 0,
-          marginBottom: insets.bottom > 0 ? insets.bottom : 24,
+          marginHorizontal: Spacing.x2l,
+          marginBottom: insets.bottom > 0 ? insets.bottom : Spacing.x2l,
         }}
       >
         <View style={styles.buttonRow}>
@@ -178,39 +228,48 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: Colors.background,
   },
-  listContainer: {
-    padding: 20,
-    paddingBottom: 140,
-    gap: 12,
+  scrollContent: {
+    paddingHorizontal: Gap.screenHorizontal,
+    paddingTop: Gap.screenTop,
   },
-  syncCard: {
-    padding: 12,
-  },
-  syncRow: {
+  cardHeaderInner: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
-  syncLeft: {
+  cardTitle: {
+    ...Typography.title,
+    color: Colors.onBackground,
+  },
+  cardSubtitle: {
+    ...Typography.label,
+    color: Colors.onSurfaceVariant,
+  },
+  syncRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 12,
+    gap: Spacing.md,
+    padding: Spacing.md,
+  },
+  syncText: {
     flex: 1,
   },
   syncTitle: {
-    fontFamily: 'Hanken-Grotesk-Bold',
-    fontSize: 12,
+    ...Typography.captionBold,
     color: Colors.onBackground,
   },
   syncSubtitle: {
-    fontFamily: 'Hanken-Grotesk',
-    fontSize: 11,
+    ...Typography.caption,
     color: Colors.outline,
-    marginTop: 2,
+    marginTop: Spacing.xs,
+  },
+  separator: {
+    height: 3,
+    backgroundColor: Colors.border,
   },
   buttonRow: {
     flexDirection: 'row',
-    gap: 12,
+    gap: Spacing.md,
   },
   buttonWrapper: {
     flex: 1,

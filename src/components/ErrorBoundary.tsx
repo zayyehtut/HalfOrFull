@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 
 import { NeoButton } from './neo';
 import { Colors } from '../constants/colors';
+import { Gap } from '../constants/spacing';
 import { neoShadowStyle, neoBorder } from '@/components/neo/neoStyles';
 import { resetAllStores } from '@/utils/resetAllStores';
 
@@ -84,6 +85,6 @@ const styles = StyleSheet.create({
     color: Colors.onSurfaceVariant,
     textAlign: 'center',
     lineHeight: 22,
-    marginBottom: 24,
+    marginBottom: Gap.textToCta,
   },
 });

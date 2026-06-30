@@ -12,8 +12,9 @@ import { useCategoryStore } from '@/stores/categoryStore';
 import { getCategories, getAllCategoriesIncludingDeleted, getUnsettledLogs } from '@/db/queries';
 import { syncAll } from '@/utils/sync';
 import { Colors } from '@/constants/colors';
-import { resolveIcon } from '@/utils/resolveIcon';
-import { NeoHeader, NeoIconButton, NeoCard, NeoEmptyState } from '@/components/neo';
+import { Typography } from '@/constants/typography';
+import { Spacing, Gap } from '@/constants/spacing';
+import { NeoHeader, NeoIconButton, NeoCard, NeoEmptyState, NeoLogRow } from '@/components/neo';
 import { neoShadowStyle, neoBorder } from '@/components/neo/neoStyles';
 import type { Category } from '@/types';
 
@@ -136,43 +137,15 @@ export default function LedgerDashboard() {
             activeLogs.map((item, index) => {
               const isPaidByMe = item.paid_by === currentLedger?.role;
               const category = categoryMap.get(item.category_id);
-              const categoryName = category?.name || 'Other';
+              const meta = `${isPaidByMe ? 'PAID BY YOU' : 'PAID BY PARTNER'} - ${item.split_type.toUpperCase()}`;
 
-              const categoryIcon = resolveIcon(category?.icon);
-
-              const displayAmount = item.split_type === 'half' ? item.amount / 2 : item.amount;
-              const sign = isPaidByMe ? '+' : '-';
-              const iconBg = isPaidByMe ? Colors.primaryContainer : Colors.surfaceContainerHighest;
-              const amountBg = isPaidByMe ? 'rgba(74, 222, 128, 0.15)' : 'rgba(248, 113, 113, 0.15)';
-              const amountTextColor = isPaidByMe ? Colors.statusPositiveBg : Colors.statusNegativeBg;
-
-              const logRow = (
-                <Pressable
-                  style={({ pressed }) => [
-                    styles.logRow,
-                    pressed && { backgroundColor: Colors.surfaceContainer }
-                  ]}
-                >
-                  <View style={[styles.iconContainer, { backgroundColor: iconBg }]}>
-                    <MaterialIcons name={categoryIcon} size={32} color={Colors.onBackground} />
-                  </View>
-
-                  <View style={styles.logMiddle}>
-                    <Text style={styles.logCategory}>{categoryName.toUpperCase()}</Text>
-                    <Text style={styles.logMeta}>
-                      {isPaidByMe ? 'PAID BY YOU' : 'PAID BY PARTNER'} - {item.split_type.toUpperCase()}
-                    </Text>
-                    {item.description ? (
-                      <Text style={styles.logDesc}>{item.description}</Text>
-                    ) : null}
-                  </View>
-
-                  <View style={[styles.amountContainer, { backgroundColor: amountBg }]}>
-                    <Text style={[styles.logAmount, { color: amountTextColor }]}>
-                      {sign}${displayAmount.toFixed(2)}
-                    </Text>
-                  </View>
-                </Pressable>
+              const row = (
+                <NeoLogRow
+                  log={item}
+                  category={category}
+                  myRole={currentLedger!.role}
+                  meta={meta}
+                />
               );
 
               return (
@@ -192,10 +165,10 @@ export default function LedgerDashboard() {
                         Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
                       }
                     >
-                      {logRow}
+                      {row}
                     </Swipeable>
                   ) : (
-                    logRow
+                    row
                   )}
                 </View>
               );
@@ -223,38 +196,35 @@ const styles = StyleSheet.create({
   balanceSection: {
     alignItems: 'center',
     justifyContent: 'center',
-    paddingTop: 24,
-    paddingBottom: 20,
-    paddingHorizontal: 20,
+    paddingTop: Spacing.x2l,
+    paddingBottom: Spacing.xl,
+    paddingHorizontal: Gap.screenHorizontal,
   },
   balanceBadgeOuter: {
     position: 'relative',
     marginRight: 6,
-    marginBottom: 12,
+    marginBottom: Spacing.md,
     transform: [{ rotate: '-2deg' }],
   },
   balanceBadge: {
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
   },
   balanceBadgeText: {
-    fontFamily: 'Archivo-Narrow-Bold',
-    fontSize: 24,
+    ...Typography.title,
     color: Colors.onBackground,
     textTransform: 'uppercase',
     letterSpacing: 1,
   },
   balanceAmount: {
-    fontFamily: 'Archivo-Narrow-Bold',
-    fontSize: 72,
+    ...Typography.hero,
     color: Colors.onBackground,
-    letterSpacing: -2,
     textAlign: 'center',
   },
 
   // ── Scrollable Logs Section ──
   scrollContent: {
-    paddingHorizontal: 20,
+    paddingHorizontal: Gap.screenHorizontal,
   },
   cardHeaderInner: {
     flexDirection: 'row',
@@ -262,65 +232,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   cardTitle: {
-    fontFamily: 'Archivo-Narrow-Bold',
-    fontSize: 24,
+    ...Typography.title,
     color: Colors.onBackground,
   },
   cardSubtitle: {
-    fontFamily: 'Hanken-Grotesk-Bold',
-    fontSize: 14,
+    ...Typography.label,
     color: Colors.onSurfaceVariant,
   },
 
-  // ── Log row styles ──
-  logRow: {
-    flexDirection: 'row',
-    alignItems: 'stretch',
-    minHeight: 80,
-  },
-  iconContainer: {
-    width: 64,
-    borderRightWidth: 3,
-    borderColor: Colors.border,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  logMiddle: {
-    flex: 1,
-    padding: 16,
-    justifyContent: 'center',
-  },
-  logCategory: {
-    fontFamily: 'Hanken-Grotesk-Bold',
-    fontSize: 14,
-    color: Colors.onBackground,
-  },
-  logMeta: {
-    fontFamily: 'Hanken-Grotesk',
-    fontSize: 12,
-    color: Colors.onSurfaceVariant,
-    marginTop: 4,
-  },
-  logDesc: {
-    fontFamily: 'Hanken-Grotesk',
-    fontSize: 12,
-    color: Colors.onSurfaceVariant,
-    marginTop: 4,
-  },
-  amountContainer: {
-    paddingHorizontal: 16,
-    borderLeftWidth: 3,
-    borderColor: Colors.border,
-    alignItems: 'flex-end',
-    justifyContent: 'center',
-  },
-  logAmount: {
-    fontFamily: 'Archivo-Narrow-Bold',
-    fontSize: 24,
-    textShadowColor: Colors.shadow,
-    textShadowOffset: { width: 1, height: 1 },
-    textShadowRadius: 0,
-  },
+  // ── List-level row styles (row visual is in NeoLogRow) ──
   separator: {
     height: 3,
     backgroundColor: Colors.border,

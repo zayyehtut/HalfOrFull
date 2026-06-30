@@ -61,12 +61,13 @@ export const Gap = {
   betweenCards: Spacing.x3l,
   /**
    * Standard horizontal padding for screen content (left & right).
+   * Matches the 20px padding used by every screen's scrollContent.
    */
-  screenHorizontal: Spacing.lg,
+  screenHorizontal: Spacing.xl,
   /**
    * Standard top padding for screen content under the header.
    */
-  screenTop: Spacing.md,
+  screenTop: Spacing.lg,
 } as const;
 
 export type GapName = keyof typeof Gap;
