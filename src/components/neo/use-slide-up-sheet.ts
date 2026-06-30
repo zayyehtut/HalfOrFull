@@ -3,7 +3,6 @@ import { Dimensions } from 'react-native';
 import {
   useSharedValue,
   useAnimatedStyle,
-  withSpring,
   withTiming,
   runOnJS,
   Easing,
@@ -11,8 +10,8 @@ import {
 
 const SCREEN_HEIGHT = Dimensions.get('window').height;
 
-const SPRING_CONFIG = { damping: 20, stiffness: 80 };
 const EASE = Easing.bezier(0.25, 0.1, 0.25, 1);
+const OPEN_DURATION_MS = 300;
 const BACKDROP_DURATION_MS = 250;
 const CLOSE_DURATION_MS = 250;
 
@@ -27,7 +26,7 @@ const CLOSE_DURATION_MS = 250;
  * Four shared values drive the animation, each only ever mutated in one
  * context (mount effect vs. close callback), satisfying the
  * `react-hooks/immutability` lint rule:
- * - `mount` animates SCREEN_HEIGHT → 0 on mount (spring).
+ * - `mount` animates SCREEN_HEIGHT → 0 on mount (timing with ease).
  * - `closing` animates 0 → 1 on close (timing); the animated style offsets
  *   the sheet by `closing * SCREEN_HEIGHT`.
  * - `backdropOpacity` animates 0 → 1 on mount (timing).
@@ -48,7 +47,7 @@ export function useSlideUpSheet(onClose: () => void) {
 
   useEffect(() => {
     backdropOpacity.value = withTiming(1, { duration: BACKDROP_DURATION_MS, easing: EASE });
-    mount.value = withSpring(0, SPRING_CONFIG);
+    mount.value = withTiming(0, { duration: OPEN_DURATION_MS, easing: EASE });
   }, [mount, backdropOpacity]);
 
   const close = () => {
