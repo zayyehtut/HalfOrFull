@@ -84,7 +84,7 @@ src/
 1. **Borders**: All interactive elements must have a 3px `#1c1b1b` border. Use `neoBorder` from `neoStyles.ts`.
 2. **Shadows**: Hard offset shadows: `6px 6px 0px 0px`. Use `neoShadowStyle()` from `neoStyles.ts`. Build shadows with absolute-positioned `View`s. Never use React Native's `shadowColor`/`shadowOffset`/`elevation` API.
 3. **Press state**: On press, elements translate `(2px, 2px)`. Use `useNeoPress` or `NeoBox`. Never hand-roll.
-4. **No border-radius** on cards and buttons. Exception: status pills use `rounded-full`.
+4. **No border-radius** on cards and buttons. Exception: status pills use `rounded-full`; small indicator dots (e.g. notification badges ≤10px) are exempt from both the radius and 3px-border rules (a 3px border on a 10px dot is proportionally absurd).
 5. **Uppercase** all button labels, headers, tab labels, and navigation text.
 6. **Colors**: Use the M3-extended palette from `constants/colors.ts`. Primary action: `#facc15`. Backgrounds: `#FAF8F5`.
 7. **Fonts**: Headlines = `Archivo Narrow` (bold). Body/Labels = `Hanken Grotesk`. Import via `fontFamily.heading` / `fontFamily.label` / `fontFamily.body` from `constants/typography.ts` — never repeat the string literals inline.
