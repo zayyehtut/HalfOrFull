@@ -1,6 +1,7 @@
 import React from 'react';
 import { Modal, View, Text, Pressable, StyleSheet } from 'react-native';
 import { Colors } from '../../constants/colors';
+import { Gap } from '../../constants/spacing';
 import { NeoButton } from './NeoButton';
 import { neoBorder, neoShadowStyle } from './neoStyles';
 
@@ -86,7 +87,7 @@ const styles = StyleSheet.create({
   actions: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    marginTop: 20,
+    marginTop: Gap.textToCta,
     justifyContent: 'flex-end',
   },
 });

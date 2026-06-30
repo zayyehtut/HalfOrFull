@@ -9,5 +9,6 @@ export { NeoIdBadge } from './NeoIdBadge';
 export { NeoHeader } from './NeoHeader';
 export { NeoDialog } from './NeoDialog';
 export { NeoEmptyState } from './NeoEmptyState';
+export { NeoLogRow } from './NeoLogRow';
 export { useSlideUpSheet } from './use-slide-up-sheet';
 

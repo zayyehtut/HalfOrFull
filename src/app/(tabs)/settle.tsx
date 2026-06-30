@@ -10,6 +10,8 @@ import { useLedgerStore } from '@/stores/ledgerStore';
 import { useSyncStore } from '@/stores/syncStore';
 
 import { Colors } from '@/constants/colors';
+import { Typography } from '@/constants/typography';
+import { Spacing, Gap } from '@/constants/spacing';
 import { NeoButton, NeoCard, NeoDialog, NeoHeader, NeoIconButton, NeoPill } from '@/components/neo';
 import { NeoErrorBanner } from '@/components/NeoErrorBanner';
 import { neoShadowStyle, neoBorder } from '@/components/neo/neoStyles';
@@ -202,7 +204,7 @@ export default function SettleScreen() {
                     label="SETTLE REQUESTED"
                     variant="warning"
                     icon="notifications"
-                    style={{ marginBottom: 16 }}
+                    style={{ marginBottom: Gap.textToCta }}
                   />
                 )}
 
@@ -279,47 +281,41 @@ const styles = StyleSheet.create({
   },
   content: {
     flex: 1,
-    paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingHorizontal: Gap.screenHorizontal,
+    paddingTop: Gap.screenTop,
   },
   topZone: {
     alignItems: 'center',
     justifyContent: 'center',
-    marginTop: 16,
+    marginTop: Spacing.lg,
   },
   syncPillContainer: {
     position: 'relative',
     marginRight: 4,
-    marginBottom: 16,
+    marginBottom: Spacing.lg,
   },
   syncPill: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
     backgroundColor: Colors.surfaceContainer,
-    paddingHorizontal: 16,
-    paddingVertical: 8,
+    paddingHorizontal: Spacing.lg,
+    paddingVertical: Spacing.sm,
   },
   syncPillText: {
-    fontFamily: 'Hanken-Grotesk-Bold',
-    fontSize: 14,
+    ...Typography.label,
     color: Colors.onBackground,
-    letterSpacing: 0.5,
   },
   balanceLabel: {
-    fontFamily: 'Hanken-Grotesk-Bold',
-    fontSize: 12,
+    ...Typography.captionBold,
     color: Colors.onSurfaceVariant,
     textTransform: 'uppercase',
-    letterSpacing: 1.5,
   },
   balanceAmount: {
-    fontFamily: 'Archivo-Narrow-Bold',
-    fontSize: 80,
+    ...Typography.hero,
     color: Colors.onBackground,
-    letterSpacing: -2,
     textAlign: 'center',
-    marginTop: 4,
+    marginTop: Spacing.xs,
   },
   midZone: {
     flex: 1,
@@ -328,28 +324,29 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   cardIcon: {
-    marginBottom: 16,
+    marginBottom: Spacing.lg,
   },
   cardTitle: {
-    fontFamily: 'Archivo-Narrow-Bold',
-    fontSize: 24,
+    ...Typography.title,
     color: Colors.onBackground,
     textTransform: 'uppercase',
     textAlign: 'center',
-    marginBottom: 8,
+    marginBottom: Spacing.sm,
   },
   cardDescription: {
-    fontFamily: 'Hanken-Grotesk',
-    fontSize: 16,
+    ...Typography.body,
     color: Colors.onSurfaceVariant,
     textAlign: 'center',
-    lineHeight: 22,
     maxWidth: 260,
+    // Gap.textToCta — breathing room between body copy and the primary CTA
+    // below. Prevents the "REQUEST SETTLE" button from colliding with the
+    // description text (the bug this token was introduced to fix).
+    marginBottom: Gap.textToCta,
   },
   undoOuter: {
     position: 'absolute',
-    left: 20,
-    right: 20,
+    left: Spacing.xl,
+    right: Spacing.xl,
     height: 56,
   },
   undoPill: {
@@ -370,12 +367,11 @@ const styles = StyleSheet.create({
   undoContent: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8,
+    gap: Spacing.sm,
     zIndex: 5,
   },
   undoText: {
-    fontFamily: 'Hanken-Grotesk-Bold',
-    fontSize: 14,
+    ...Typography.label,
     color: Colors.onBackground,
     textTransform: 'uppercase',
   },

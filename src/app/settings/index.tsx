@@ -12,6 +12,7 @@ import { useCategoryStore } from '@/stores/categoryStore';
 import { useSyncStore } from '@/stores/syncStore';
 import { useUIStore } from '@/stores/uiStore';
 import { Colors } from '@/constants/colors';
+import { Gap } from '@/constants/spacing';
 import { deleteLedgerKey } from '@/utils/storage';
 
 interface OptionCardProps {
@@ -208,6 +209,6 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: Colors.onErrorContainer,
     lineHeight: 20,
-    marginBottom: 16,
+    marginBottom: Gap.textToCta,
   },
 });
