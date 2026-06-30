@@ -139,7 +139,23 @@ src/
 
 ## Development Workflow
 
-The project follows a 7-phase loop. GitHub Issues are the source of truth for what to build and fix. All work goes through feature branches + PRs — nothing is committed directly to `main`.
+The project follows a 7-phase loop. GitHub Issues are the source of truth for what to build and fix. Most work goes through feature branches + PRs. Trivial changes can use the fast lane (direct to `main`) — see the decision table below.
+
+### Full loop vs. fast lane
+
+Use the full loop (issue → branch → PR → CI → review) unless **every** criterion in the fast lane column is met:
+
+| Criterion | Full loop | Fast lane |
+|---|---|---|
+| Files touched | Any | Single file |
+| Lines changed | Any | ≤ 10 lines |
+| What it touches | Business logic, data model, sync, auth, stores, queries, shared primitives | Animation timing, color value, padding, doc text, comments, CI config |
+| Runtime risk | Could break existing behavior | Trivially verifiable by reading the diff |
+| Issue link | Required (`feat: description (#123)`) | Optional (no issue needed) |
+
+**When in doubt → full loop.** The cost of an unnecessary PR is low; the cost of an unreviewed bad commit to `main` is high.
+
+The fast lane does **not** skip quality checks — the Husky pre-commit hook still runs lint + typecheck + tests on every commit regardless of lane.
 
 ### Phase 0: Intake
 
